@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B2545">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>رجال الفجر</title>
@@ -36,7 +36,10 @@
   --nav-h:72px;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{background:var(--navy-3)}
+html{background:var(--navy-3);-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-y;overscroll-behavior:none}
+body{touch-action:pan-y;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,[data-act]{touch-action:manipulation}
 body{
   font-family:var(--font);color:var(--ink);min-height:100vh;
   background:var(--navy-3);
@@ -151,7 +154,7 @@ input{font-family:inherit}
 .tabs{position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);
   height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
   background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);
-  display:grid;grid-template-columns:repeat(3,1fr);box-shadow:0 -8px 24px -14px rgba(11,37,69,.3)}
+  display:grid;grid-template-columns:repeat(4,1fr);box-shadow:0 -8px 24px -14px rgba(11,37,69,.3)}
 .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:800;color:#94A3B8;position:relative}
 .tab svg{width:24px;height:24px}
 .tab.on{color:var(--navy)}
@@ -696,7 +699,6 @@ function header({ title, sub = '', sub2 = '', back = false, dateNav = false }){
   return `<header class="hdr">
     <div class="hdr-top">
       <div class="brand">${brandMark()}<div><b>رجال الفجر</b><small>${esc(S.mosque)}</small></div></div>
-      <button class="icon-btn" data-act="settings" aria-label="الإعدادات">${IC.gear}</button>
     </div>
     <div class="hdr-title">${back ? `<button class="icon-btn back-btn" data-act="back" aria-label="رجوع">${IC.back}</button>` : ''}
       <div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${sub2 ? `<p class="sub2">${sub2}</p>` : ''}</div></div>
@@ -905,7 +907,8 @@ function fitCert(){
    ========================================================= */
 function renderTabs(){
   const t = [['att', 'الحضور', IC.clip], ['kids', 'الأولاد', IC.people], ['certs', 'الشهادات', IC.trophy]];
-  $('#tabs').innerHTML = t.map(([id, lbl, ic]) => `<button class="tab ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}">${ic}<span>${lbl}</span>${id === 'att' && UI.dirty ? '<i class="dot"></i>' : ''}</button>`).join('');
+  $('#tabs').innerHTML = t.map(([id, lbl, ic]) => `<button class="tab ${UI.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}">${ic}<span>${lbl}</span>${id === 'att' && UI.dirty ? '<i class="dot"></i>' : ''}</button>`).join('')
+    + `<button class="tab" data-act="settings">${IC.gear}<span>الإعدادات</span></button>`;
 }
 function render(){
   try {
@@ -1180,6 +1183,13 @@ document.addEventListener('visibilitychange', () => {
   if (t !== UI.lastToday){ if (!UI.dirty){ UI.viewDate = t; UI.draft = null; } UI.lastToday = t; render(); }
 });
 window.addEventListener('beforeunload', e => { if (UI.dirty){ e.preventDefault(); e.returnValue = ''; } });
+
+/* منع تكبير الشاشة (الآيفون يتجاهل user-scalable أحياناً) */
+['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 320 && !e.target.closest('input,textarea')) e.preventDefault(); lastTouchEnd = now; }, { passive: false });
+document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
 (function init(){
   S = load();
