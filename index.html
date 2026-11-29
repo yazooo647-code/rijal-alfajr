@@ -56,7 +56,7 @@ input{font-family:inherit}
 
 /* ===== الهيدر ===== */
 .hdr{
-  position:relative;color:#fff;padding:18px 20px 112px;overflow:hidden;
+  position:relative;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 112px;overflow:hidden;
   background:linear-gradient(180deg,#050f22 0%,#0B2545 38%,#162a57 66%,#3a3563 86%,#7a5160 100%);
   border-radius:0 0 30px 30px;
 }
@@ -241,6 +241,9 @@ input{font-family:inherit}
 
 .add-card{display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;border-radius:var(--r-md);border:1.5px dashed rgba(201,162,39,.7);background:var(--gold-bg);color:#6d5410;font-size:14.5px;font-weight:900}
 .add-card svg{width:18px;height:18px}
+.credit{margin:34px 20px 0;text-align:center;font-size:12px;font-weight:700;color:var(--muted);line-height:1.9}
+.credit b{display:inline-block;font-weight:900;letter-spacing:.5px;color:var(--navy);background:linear-gradient(180deg,#D9B44A,#8E6B0C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.credit .orn{display:block;width:120px;height:1px;margin:0 auto 10px;background:linear-gradient(90deg,transparent,#C9A227,transparent)}
 .manage{display:flex;gap:8px;margin:22px 16px 0}
 .manage button{flex:1}
 .cert-cta{margin:16px 16px 0}
@@ -377,9 +380,11 @@ input{font-family:inherit}
 
 const LS_KEY = 'rijalAlFajr.v1';   // مفتاح التخزين
 const GOAL = 40;                   // هدف الأربعينية
-const APP_VERSION = '1.0';
+const APP_VERSION = '1.1';
 
 /* ---------- أدوات مساعدة ---------- */
+/** سطر الإهداء أسفل كل الشاشات */
+const CREDIT = `<div class="credit"><span class="orn"></span>من تطوير شركة <b>MZ GOLDEN</b><br>صدقة جارية على أرواح المسلمين في العالم 🤍</div>`;
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 /** تحويل أي أرقام لاتينية داخل النص إلى أرقام عربية مشرقية */
 const ar = v => String(v).replace(/\d/g, d => AR_DIGITS[d]);
@@ -842,7 +847,7 @@ function vCerts(){
   const near = S.kids.filter(k => !S.certs[k.id]).map(k => ({ k, p: progressOf(k) })).sort((a, b) => b.p.value - a.p.value).slice(0, 3);
   const list = earned.map(k => `<div class="cert-card" data-act="open-cert" data-id="${k.id}">
       ${sealSVG('seal-sm', 'cs' + k.id)}
-      <div><b>${esc(k.name)}</b><small>شهادة رقم ${ar(String(S.certs[k.id].no).padStart(3, '0'))} · ${esc(hijri(S.certs[k.id].date) || greg(S.certs[k.id].date))}</small></div>
+      <div><b>${esc(k.name)}</b><small>شهادة رقم <bdi>${ar(String(S.certs[k.id].no).padStart(3, '0'))}</bdi> — <bdi>${esc(hijri(S.certs[k.id].date) || greg(S.certs[k.id].date))}</bdi></small></div>
       <span class="go">${IC.chev}</span></div>`).join('');
   return header({ title: 'الشهادات', sub: earned.length ? `${ar(earned.length)} ${earned.length > 2 && earned.length < 11 ? 'شهادات' : 'شهادة'} تكريم صادرة` : 'تصدر الشهادة تلقائياً عند إتمام ٤٠ يوماً' }) + `
     <div class="kids" style="margin-top:-30px;position:relative;z-index:2">${list || `<div class="empty" style="margin:0">${sealSVG('e-ico', 'ec')}<h3>لم تصدر شهادات بعد</h3><p>عندما يُتمّ أي ولد الأربعين يوماً تُفتح شهادته تلقائياً، وتجدها محفوظة هنا دائماً.</p></div>`}</div>
@@ -918,7 +923,7 @@ function render(){
     else html = vCerts();
     if (html === undefined) return;
     const v = $('#view');
-    v.innerHTML = html;
+    v.innerHTML = html + CREDIT;
     if (UI.tab === 'att') updateAttUI();
     renderTabs();
     fitCert();
@@ -1122,7 +1127,7 @@ function openSettings(){
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
       <button class="btn-ghost" style="color:#B42318" id="st-reset">🗑️ حذف كل البيانات</button>
     </div><input type="file" id="st-file" accept="application/json,.json" hidden></div>
-    <div class="ver">رجال الفجر · الإصدار ${ar(APP_VERSION)} · البيانات محفوظة على هذا الجهاز فقط</div>`);
+    <div class="ver">رجال الفجر · الإصدار ${ar(APP_VERSION)} · البيانات محفوظة على هذا الجهاز فقط<br>من تطوير شركة MZ GOLDEN — صدقة جارية على أرواح المسلمين في العالم</div>`);
   let mode = S.mode;
   $('#st-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#st-mode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#st-save').addEventListener('click', () => {
