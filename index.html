@@ -146,6 +146,8 @@ input{font-family:inherit}
 .btn-saved svg{width:18px;height:18px}
 .btn-navy{padding:13px 16px;border-radius:14px;font-size:15px;font-weight:800;color:#fff;background:var(--navy);display:flex;align-items:center;justify-content:center;gap:8px}
 .btn-teal{padding:13px 16px;border-radius:14px;font-size:15px;font-weight:800;color:#fff;background:linear-gradient(145deg,#25C7B3,#0F9F8F);display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-ghost svg{width:18px;height:18px;flex:none}
+#rg-wa{display:flex;align-items:center;justify-content:center;gap:8px;color:#128C7E}
 .btn-ghost{padding:12px 16px;border-radius:14px;font-size:14px;font-weight:800;color:var(--navy);background:var(--bg);border:1px solid var(--line)}
 .btn-danger{padding:12px 16px;border-radius:14px;font-size:14px;font-weight:800;color:#fff;background:#B42318}
 .btn-navy svg,.btn-teal svg{width:19px;height:19px}
@@ -440,7 +442,7 @@ input{font-family:inherit}
 
 const LS_KEY = 'rijalAlFajr.v1';   // مفتاح التخزين
 const GOAL = 40;                   // هدف الأربعينية
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 
 /* ---------- أدوات مساعدة ---------- */
 /* ---------- إحصائيات استخدام مجهولة الهوية (GoatCounter) ----------
@@ -536,14 +538,14 @@ function waMsg(kid, date, idx = 0){
   const dayTxt = today ? 'اليوم' : 'يوم ' + weekdayName(date) + ' ' + (hijri(date) || greg(date));
   // نص مخصص من الإعدادات (إن وُجد)
   if (S.msgTpl){
-    return S.msgTpl.split('{الاسم}').join(kid.name).split('{المسجد}').join(S.mosque)
+    return S.msgTpl.split('{الاسم}').join(kid.name).split('{المسجد}').join(MQ())
       .split('{الأيام}').join(ar(st.total)).split('{السلسلة}').join(ar(st.streak)).split('{التاريخ}').join(hijri(date) || greg(date))
       .split('الفجر اليوم').join('الفجر ' + dayTxt);
   }
   // كل طفل في نفس اليوم يأخذ تحية وصياغة ودعاء مختلفة (خطوات أولية مع طول القوائم)، وتتغير البداية كل يوم
   const day = hashStr(date);
   const pick = (arr, step, off) => arr[(day + off + idx * step) % arr.length];
-  const g = pick(MSG_GREET, 1, 0), body = pick(MSG_BODY, 5, 3)(kid.name, S.mosque, dayTxt), c = pick(MSG_CLOSE, 1, 4);
+  const g = pick(MSG_GREET, 1, 0), body = pick(MSG_BODY, 5, 3)(kid.name, MQ(), dayTxt), c = pick(MSG_CLOSE, 1, 4);
   const base = day + idx;
   let prog;
   const rem = Math.max(GOAL - (S.mode === 'streak' ? st.streak : st.total), 0);
@@ -563,7 +565,7 @@ function waMsg(kid, date, idx = 0){
 function broadcastMsg(date){
   const kids = (S.att[date] || []).map(getKid).filter(Boolean);
   const dayTxt = date === todayKey() ? 'اليوم' : weekdayName(date);
-  return `🌅 رجال الفجر — ${S.mosque}\nالحاضرون لصلاة الفجر ${dayTxt} (${hijri(date) || greg(date)}):\n` +
+  return `🌅 رجال الفجر — ${MQ()}\nالحاضرون لصلاة الفجر ${dayTxt} (${hijri(date) || greg(date)}):\n` +
     kids.map((k, i) => { const st = kidStats(k); return `${ar(i + 1)}. ${k.name}${st.streak > 1 ? ' 🔥' + ar(st.streak) : ''}`; }).join('\n') +
     `\n\nبارك الله فيهم وجعلهم من رجال الفجر 🤍\nننتظر بقية أبطالنا غداً بإذن الله 🕌`;
 }
@@ -628,7 +630,7 @@ function nDays(n){ return n === 2 ? 'يومان' : (n === 1 ? 'يوم واحد' 
 
 /* ---------- الحالة والتخزين ---------- */
 function defaultState(){
-  return { v:1, mosque:'مسجد ببيلا الكبير', imam:'', certTheme:'night', startDate:'', cc:'963', msgTpl:'', sent:{}, mode:'total', kids:[], att:{}, badges:{}, certs:{}, certSeq:0, demo:false, demoDays:[] };
+  return { v:1, mosque:'', imam:'', certTheme:'night', startDate:'', cc:'963', msgTpl:'', sent:{}, mode:'total', kids:[], att:{}, badges:{}, certs:{}, certSeq:0, demo:false, demoDays:[] };
 }
 let storageOK = true;
 function load(){
@@ -657,6 +659,8 @@ let S = null; // الحالة المحفوظة
 /** حالة الواجهة (غير محفوظة) */
 const UI = { tab:'att', viewDate:todayKey(), draft:null, draftDate:null, dirty:false, kidId:null, certKid:null, lastToday:todayKey() };
 
+/** اسم المسجد للعرض (إن لم يُكتب بعد) */
+const MQ = () => (S && S.mosque) || 'المسجد';
 const getKid = id => S.kids.find(k => k.id === id);
 
 /* ---------- الحسابات ---------- */
@@ -909,7 +913,7 @@ function header({ title, sub = '', sub2 = '', back = false, dateNav = false }){
   }
   return `<header class="hdr">
     <div class="hdr-top">
-      <div class="brand">${brandMark()}<div><b>رجال الفجر</b><small>${esc(S.mosque)}</small></div></div>
+      <div class="brand">${brandMark()}<div><b>رجال الفجر</b><small>${esc(MQ())}</small></div></div>
     </div>
     <div class="hdr-title">${back ? `<button class="icon-btn back-btn" data-act="back" aria-label="رجوع">${IC.back}</button>` : ''}
       <div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${sub2 ? `<p class="sub2">${sub2}</p>` : ''}</div></div>
@@ -1030,6 +1034,65 @@ async function shareApp(){
   const txt = `🕌 «رجال الفجر» — تطبيق مجاني يساعد إمام المسجد على تشجيع الأطفال على صلاة الفجر، مع شهادة تكريم فاخرة عند إتمام ٤٠ يوماً.\n\nافتح الرابط وثبّته على جوالك:\n${url}\n\n«الدالّ على الخير كفاعله» 🤍`;
   if (navigator.share){ try { await navigator.share({ title: 'رجال الفجر', text: txt }); return; } catch(e){ if (e && e.name === 'AbortError') return; } }
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+/* ---------- رسائل من المطوّر + «عرّفنا بمسجدك» ----------
+   التطبيق يقرأ ملف announce.json من نفس الرابط عند الفتح (إذا توفر إنترنت)،
+   ويعرض الرسالة مرة واحدة لكل رقم رسالة. لا يوجد خادم ولا حسابات. */
+const DEV_WA = '963933029074';
+async function checkAnnounce(){
+  if (!/^https?:$/.test(location.protocol) || !navigator.onLine) return;
+  try {
+    const r = await fetch('announce.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const a = await r.json();
+    if (!a || !a.id || !a.active) return;
+    if (a.until && todayKey() > a.until) return;
+    const seen = lsGet('rijalAlFajr.ann', []);
+    if (seen.includes(a.id)) return;
+    if (a.cta === 'register' && S.registered) return;
+    if (S.demo && a.skipDemo !== false) return;           // لا نزعج من يجرّب التطبيق لأول مرة
+    if ($('#modal-root').classList.contains('open')) { setTimeout(checkAnnounce, 20000); return; }
+    seen.push(a.id); lsSet('rijalAlFajr.ann', seen);
+    track('event/announce-shown', 'عرض رسالة: ' + a.id);
+    openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
+      <p class="msg" style="white-space:pre-line">${esc(a.body || '')}</p>
+      <div class="row">${a.cta === 'register'
+        ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" data-act="register">🤍 عرّفنا بمسجدك</button>`
+        : a.link ? `<button class="btn-ghost" data-act="modal-close">إغلاق</button><a class="btn-gold" style="text-decoration:none" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
+        : `<button class="btn-gold" data-act="modal-close">حسناً</button>`}</div>`);
+  } catch(e){ console.warn('تعذّر جلب الرسائل:', e); }
+}
+/** نموذج «عرّفنا بمسجدك»: يُرسل باختيار الشيخ اسم المسجد والمدينة وعدد الأولاد فقط */
+function registerForm(){
+  const reg = S.registered;
+  openModal(`<h3>🤍 عرّفنا بمسجدك</h3>
+    <p class="msg">نفرح بمعرفة المساجد التي تستخدم «رجال الفجر» لندعو لكم ونطوّر التطبيق. يُرسَل <b>اسم المسجد والمدينة وعدد الأولاد فقط</b> — لا أسماء أطفال ولا أرقام هواتف.</p>
+    <div class="field"><label for="rg-m">اسم المسجد</label><input type="text" id="rg-m" maxlength="60" value="${esc((reg && reg.mosque) || S.mosque)}"></div>
+    <div class="field"><label for="rg-c">المدينة / المنطقة</label><input type="text" id="rg-c" maxlength="50" placeholder="مثال: ريف دمشق - ببيلا" value="${esc((reg && reg.city) || '')}">
+      <div class="err-msg" id="rg-err"></div></div>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="rg-ok">${reg ? 'تحديث' : 'إرسال'}</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn-ghost" id="rg-wa">${IC.wa} أو أرسلها لنا على واتساب</button></div>`);
+  const vals = () => ({ m: $('#rg-m').value.replace(/\s+/g, ' ').trim(), c: $('#rg-c').value.replace(/\s+/g, ' ').trim() });
+  const valid = v => { if (v.m.length < 3 || v.c.length < 2){ $('#rg-err').textContent = 'اكتب اسم المسجد والمدينة'; return false; } return true; };
+  const kidsBand = n => n === 0 ? '٠' : n <= 10 ? '١-١٠' : n <= 25 ? '١١-٢٥' : n <= 50 ? '٢٦-٥٠' : '+٥٠';
+  $('#rg-ok').addEventListener('click', () => {
+    const v = vals(); if (!valid(v)) return;
+    const clean = t => t.replace(/[\/?#&]/g, ' ');
+    track(`mosque/${clean(v.c)}/${clean(v.m)}`, `${v.m} — ${v.c} — أولاد: ${kidsBand(S.kids.length)}`);
+    S.registered = { mosque: v.m, city: v.c, date: todayKey() };
+    // إذا كان اسم المسجد في التطبيق ما زال الافتراضي، نعتمد الاسم الذي كتبه الشيخ (يظهر على الشهادات)
+    if (!S.mosque || (S.mosque === 'مسجد ببيلا الكبير' && v.m !== S.mosque)) S.mosque = v.m;
+    save(); closeModal(); render();
+    toast(navigator.onLine ? 'وصلتنا بيانات مسجدكم، جزاكم الله خيراً 🤍' : 'ستُرسل البيانات عند اتصالك بالإنترنت 🤍');
+  });
+  $('#rg-wa').addEventListener('click', () => {
+    const v = vals(); if (!valid(v)) return;
+    const txt = `السلام عليكم 🌅\nمسجدنا يستخدم تطبيق «رجال الفجر»:\nالمسجد: ${v.m}\nالمدينة: ${v.c}\nعدد الأولاد المسجلين: ${ar(S.kids.length)}`;
+    S.registered = { mosque: v.m, city: v.c, date: todayKey(), via: 'wa' }; save();
+    track('event/register-whatsapp', 'تعريف مسجد عبر واتساب');
+    window.open(`https://wa.me/${DEV_WA}?text=${encodeURIComponent(txt)}`, '_blank');
+    closeModal(); render();
+  });
 }
 function broadcastHelp(){
   const n = S.kids.filter(k => phoneOK(normPhone(k.phone))).length;
@@ -1185,10 +1248,10 @@ function certHTML(k, sid){
     ${lanternSVG('lan-r', sid + 'l1')}${lanternSVG('lan-l', sid + 'l2')}
     <div class="content">
       ${archScene(sid + 'a')}
-      <div class="kicker"><i></i>حملة رجال الفجر · ${esc(S.mosque)}<i></i></div>
+      <div class="kicker"><i></i>حملة رجال الفجر · ${esc(MQ())}<i></i></div>
       <div class="title gold">شهادة تكريم</div>
       <div class="plaque"><span class="dm a"></span><span class="dm b"></span><span class="dm c"></span><span class="dm d"></span><span class="dm t"></span><span class="dm u"></span>
-        <div class="lead">يتشرّف <b>${esc(S.mosque)}</b> بمنح البطل</div>
+        <div class="lead">يتشرّف <b>${esc(MQ())}</b> بمنح البطل</div>
         <div class="name gold" style="font-size:${nameSize}px">${esc(k.name)}</div>
         ${DIVIDER}
         <div class="body">تقديراً لمواظبته على <span class="hl">صلاة الفجر في المسجد</span><br>لمدة <span class="hl">أربعين يوماً${streakWord}</span>، جعله الله من رجال الفجر</div>
@@ -1273,6 +1336,7 @@ document.addEventListener('click', async e => {
       case 'save-att': saveAttendance(); break;
       case 'notify': openNotify(); break;
       case 'share-app': shareApp(); break;
+      case 'register': registerForm(); break;
       case 'bc-help': broadcastHelp(); break;
       case 'export-vcf': exportContacts(); break;
       case 'set-start': startForm(); break;
@@ -1395,7 +1459,7 @@ function shareWA(id){
   const k = getKid(id); if (!k) return;
   track('event/cert-whatsapp', 'مشاركة شهادة واتساب');
   const c = S.certs[k.id];
-  const txt = `🏆 مبارك لبطلنا *${k.name}*\n\nأتمّ أربعينية صلاة الفجر في ${S.mosque}، بمواظبته على صلاة الفجر في المسجد لمدة ٤٠ يوماً${c && c.mode === 'streak' ? ' متتالياً' : ''} 🌅\n\nنسأل الله أن يجعله من رجال الفجر ويبارك فيه.\n«بشّر المشّائين في الظُّلَم إلى المساجد بالنور التامّ يوم القيامة»\n\n#رجال_الفجر`;
+  const txt = `🏆 مبارك لبطلنا *${k.name}*\n\nأتمّ أربعينية صلاة الفجر في ${MQ()}، بمواظبته على صلاة الفجر في المسجد لمدة ٤٠ يوماً${c && c.mode === 'streak' ? ' متتالياً' : ''} 🌅\n\nنسأل الله أن يجعله من رجال الفجر ويبارك فيه.\n«بشّر المشّائين في الظُّلَم إلى المساجد بالنور التامّ يوم القيامة»\n\n#رجال_الفجر`;
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 
@@ -1438,21 +1502,24 @@ function celebrate(ids){
 /** نافذة اسم الإمام — يضيفه الشيخ بنفسه ويظهر في خانة التوقيع على كل الشهادات */
 function imamForm(first = false){
   openModal(`<h3>${first ? 'أهلاً بك في رجال الفجر 🌅' : 'اسم إمام المسجد'}</h3>
-    ${first ? `<p class="msg">تطبيق ${esc(S.mosque)} لتشجيع الأولاد على صلاة الفجر. اكتب اسمك ليظهر في خانة توقيع الإمام على شهادات التكريم.</p>` : ''}
-    <form id="imam-form" autocomplete="off"><div class="field"><label for="imam-name">اسم الإمام</label>
+    ${first ? `<p class="msg">تطبيق لتشجيع الأولاد على صلاة الفجر في المسجد. اكتب اسم مسجدك واسمك ليظهرا على شهادات التكريم.</p>` : ''}
+    <form id="imam-form" autocomplete="off">
+      ${first ? `<div class="field"><label for="mq-name">اسم المسجد</label><input type="text" id="mq-name" maxlength="50" placeholder="مثال: مسجد النور" value="${esc(S.mosque)}"></div>` : ''}
+      <div class="field"><label for="imam-name">اسم الإمام</label>
       <input type="text" id="imam-name" maxlength="50" placeholder="مثال: الشيخ محمد ..." value="${esc(S.imam)}">
       <div class="hint">يمكنك تعديله لاحقاً من الإعدادات ⚙️</div></div>
       <div class="row"><button type="button" class="btn-ghost" data-act="modal-close">${first ? 'لاحقاً' : 'إلغاء'}</button><button type="submit" class="btn-gold">حفظ</button></div></form>`);
-  const inp = $('#imam-name'); setTimeout(() => inp.focus(), 80);
+  const inp = $('#imam-name'); setTimeout(() => ($('#mq-name') || inp).focus(), 80);
   $('#imam-form').addEventListener('submit', ev => {
     ev.preventDefault();
     S.imam = inp.value.replace(/\s+/g, ' ').trim();
+    const mq = $('#mq-name'); if (mq && mq.value.trim()) S.mosque = mq.value.replace(/\s+/g, ' ').trim();
     if (save()){ closeModal(); render(); toast(S.imam ? 'تم حفظ اسم الإمام ✓' : 'تم حذف اسم الإمام'); }
   });
 }
 function openSettings(){
   openModal(`<h3>الإعدادات</h3>
-    <div class="field"><label for="st-mosque">اسم المسجد</label><input type="text" id="st-mosque" maxlength="50" value="${esc(S.mosque)}"></div>
+    <div class="field"><label for="st-mosque">اسم المسجد</label><input type="text" id="st-mosque" maxlength="50" value="${esc(MQ())}"></div>
     <div class="field"><label for="st-imam">اسم الإمام (يظهر على الشهادة)</label><input type="text" id="st-imam" maxlength="50" placeholder="مثال: الشيخ أحمد" value="${esc(S.imam)}"></div>
     <div class="field"><label>طريقة احتساب الأربعينية</label>
       <div class="seg" id="st-mode"><button type="button" data-m="total" class="${S.mode === 'total' ? 'on' : ''}">٤٠ يوماً (مجموع)</button><button type="button" data-m="streak" class="${S.mode === 'streak' ? 'on' : ''}">٤٠ يوماً متتالية</button></div>
@@ -1471,12 +1538,13 @@ function openSettings(){
     </div>
     <div class="row"><button class="btn-gold" id="st-save">حفظ الإعدادات</button></div>
     <div class="set-group"><h4>البيانات والنسخ الاحتياطي</h4><div class="set-list">
+      <button class="btn-ghost" data-act="register">🤍 ${S.registered ? 'تحديث بيانات مسجدك لدينا' : 'عرّفنا بمسجدك'}</button>
       <button class="btn-ghost" id="st-export">⬇️ تصدير نسخة احتياطية</button>
       <button class="btn-ghost" id="st-import">⬆️ استيراد نسخة احتياطية</button>
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
       <button class="btn-ghost" style="color:#B42318" id="st-reset">🗑️ حذف كل البيانات</button>
     </div><input type="file" id="st-file" accept="application/json,.json" hidden></div>
-    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور وعدد الشهادات) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل ولا اسم المسجد أبداً.</div>
+    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور وعدد الشهادات) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل أبداً، ولا يُرسل اسم المسجد إلا إذا اخترت «عرّفنا بمسجدك».</div>
     <div class="ver">رجال الفجر · الإصدار ${ar(APP_VERSION)} · البيانات محفوظة على هذا الجهاز فقط<br>صدقة جارية · من تطوير شركة MZ GOLDEN<br>«الدالّ على الخير كفاعله»</div>`);
   let mode = S.mode;
   $('#st-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#st-mode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1567,6 +1635,7 @@ document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, 
   // تحديث اسم المسجد الافتراضي القديم
   if (S.mosque === 'مسجد الإخلاص'){ S.mosque = 'مسجد ببيلا الكبير'; save(); }
   setTimeout(trackLaunch, 1500);
+  setTimeout(checkAnnounce, 2500);
   if (!storageOK) setTimeout(() => toast('المتصفح يمنع التخزين المحلي — لن تُحفظ البيانات', 'err'), 600);
   // تفعيل العمل بدون إنترنت عند رفع التطبيق على رابط (لا يعمل عند فتح الملف مباشرة)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
