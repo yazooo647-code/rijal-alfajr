@@ -440,9 +440,67 @@ input{font-family:inherit}
 
 const LS_KEY = 'rijalAlFajr.v1';   // مفتاح التخزين
 const GOAL = 40;                   // هدف الأربعينية
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 
 /* ---------- أدوات مساعدة ---------- */
+/* ---------- إحصائيات استخدام مجهولة الهوية (GoatCounter) ----------
+   تُرسل أسماء أحداث وأرقاماً عامة فقط — لا أسماء أطفال ولا أرقام هواتف ولا اسم المسجد.
+   الطلبات تُحفظ في طابور محلي إذا لم يتوفر إنترنت وتُرسل لاحقاً. */
+const GC_CODE = 'rijal-alfajr';
+const GC_URL = `https://${GC_CODE}.goatcounter.com/count`;
+const TQ_KEY = 'rijalAlFajr.tq';
+const trackOK = () => /^https?:$/.test(location.protocol) && !/^(localhost|127\.|192\.168\.|\[::1\])/.test(location.hostname);
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function sendHit(h){
+  return new Promise(res => {
+    const q = new URLSearchParams({ p: h.p, t: h.t || h.p, e: h.e ? 'true' : 'false', s: `${screen.width},${screen.height},${window.devicePixelRatio || 1}`, rnd: Math.random().toString(36).slice(2) });
+    const img = new Image(); let done = false;
+    const fin = ok => { if (!done){ done = true; res(ok); } };
+    img.onload = () => fin(true); img.onerror = () => fin(navigator.onLine); setTimeout(() => fin(false), 8000);
+    img.src = GC_URL + '?' + q.toString();
+  });
+}
+let flushing = false;
+async function flushTrack(){
+  if (flushing || !trackOK() || !navigator.onLine) return;
+  flushing = true;
+  try {
+    // نقرأ الطابور من جديد في كل دورة حتى لا نفقد أحداثاً أُضيفت أثناء الإرسال
+    for (let guard = 0; guard < 400; guard++){
+      const q = lsGet(TQ_KEY, []);
+      if (!q.length) break;
+      const ok = await sendHit(q[0]);
+      if (!ok) break;
+      const now = lsGet(TQ_KEY, []); now.shift(); lsSet(TQ_KEY, now);
+    }
+  } finally { flushing = false; }
+  if (lsGet(TQ_KEY, []).length && navigator.onLine) setTimeout(flushTrack, 3000);
+}
+/** تسجيل حدث: name مثل 'event/attendance-saved' */
+function track(name, title, isEvent = true){
+  if (!trackOK()) return;
+  const q = lsGet(TQ_KEY, []);
+  if (q.length > 300) q.splice(0, q.length - 300);
+  q.push({ p: name, t: title || name, e: isEvent });
+  lsSet(TQ_KEY, q); flushTrack();
+}
+/** تسجيل حدث مرة واحدة فقط لكل مفتاح على هذا الجهاز */
+function trackOnce(key, name, title){
+  const flags = lsGet('rijalAlFajr.tf', {});
+  if (flags[key]) return; flags[key] = 1; lsSet('rijalAlFajr.tf', flags);
+  track(name, title);
+}
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+function trackLaunch(){
+  track('/app', 'فتح التطبيق', false);                                   // زيارة/جلسة
+  trackOnce('device', 'event/new-device', 'جهاز جديد');                   // عدد الأجهزة (المستخدمين)
+  trackOnce('day-' + todayKey(), 'event/active-day', 'جهاز نشط اليوم');   // نشاط يومي
+  if (isStandalone()) trackOnce('installed', 'event/installed', 'تثبيت على الشاشة الرئيسية');
+}
+window.addEventListener('appinstalled', () => trackOnce('installed', 'event/installed', 'تثبيت على الشاشة الرئيسية'));
+window.addEventListener('online', flushTrack);
+
 /* ---------- تنبيه الأهل عبر واتساب (بدون API: روابط wa.me برسالة جاهزة) ---------- */
 const DEFAULT_TPL = 'السلام عليكم ورحمة الله 🌅\nنبشّركم أن ابنكم *{الاسم}* صلّى الفجر اليوم في {المسجد} 🤍\nمجموع أيامه: {الأيام} من ٤٠ — السلسلة: {السلسلة} 🔥\nبارك الله فيه وجعله من رجال الفجر.';
 /** تحويل الأرقام العربية والفارسية إلى لاتينية */
@@ -960,13 +1018,14 @@ function openNotify(date = UI.viewDate){
     <div class="row" style="margin-top:8px"><button class="btn-gold" data-act="modal-close">تم</button></div>`);
   document.querySelectorAll('#modal-root [data-nt]').forEach(a => a.addEventListener('click', () => {
     const id = a.dataset.nt; S.sent = S.sent || {}; const arr = S.sent[date] || (S.sent[date] = []);
-    if (!arr.includes(id)) arr.push(id);
+    if (!arr.includes(id)){ arr.push(id); if (!S.demo) track('event/notify-sent', 'بشارة لولي أمر'); }
     save();
     setTimeout(() => { if ($('#modal-root').classList.contains('open')) openNotify(date); updateAttUI(); }, 600);
   }));
 }
 /** مشاركة رابط التطبيق مع مسجد آخر */
 async function shareApp(){
+  track('event/share-app', 'مشاركة التطبيق');
   const url = location.protocol.startsWith('http') ? location.origin + location.pathname.replace(/index\.html$/, '') : APP_URL;
   const txt = `🕌 «رجال الفجر» — تطبيق مجاني يساعد إمام المسجد على تشجيع الأطفال على صلاة الفجر، مع شهادة تكريم فاخرة عند إتمام ٤٠ يوماً.\n\nافتح الرابط وثبّته على جوالك:\n${url}\n\n«الدالّ على الخير كفاعله» 🤍`;
   if (navigator.share){ try { await navigator.share({ title: 'رجال الفجر', text: txt }); return; } catch(e){ if (e && e.name === 'AbortError') return; } }
@@ -1252,7 +1311,7 @@ document.addEventListener('click', async e => {
       case 'cert-theme': S.certTheme = el.dataset.t; save(); render(); break;
       case 'clear-demo': {
         if (await confirmBox('سيتم حذف الأولاد التجريبيين وسجلات حضورهم، ويبقى أي ولد أضفته بنفسك.', 'مسح البيانات التجريبية', true)){
-          clearDemo(); save(); closeModal(); render(); toast('تم مسح البيانات التجريبية — التطبيق جاهز للاستخدام');
+          clearDemo(); save(); closeModal(); render(); trackOnce('demo-cleared', 'event/started-real', 'بدء الاستخدام الفعلي'); toast('تم مسح البيانات التجريبية — التطبيق جاهز للاستخدام');
         }
         break;
       }
@@ -1277,6 +1336,11 @@ function saveAttendance(){
   render();
   toast(`تم حفظ الحضور ✓ ${ar(arr.length)} من ${ar(S.kids.length)}`);
   const hasPh = arr.some(id => { const k = getKid(id); return k && phoneOK(normPhone(k.phone)); });
+  if (!S.demo){
+    trackOnce('att-' + date, 'event/attendance-saved', 'حفظ حضور يوم');
+    if (arr.length) track('event/kids-present', 'أطفال حاضرون (' + Math.min(arr.length, 50) + ')');
+    newCerts.forEach(() => track('event/certificate', 'شهادة أربعينية صدرت'));
+  }
   if (newCerts.length) setTimeout(() => celebrate(newCerts), 450);
   else if (hasPh && date === todayKey()) setTimeout(() => openNotify(date), 500);
 }
@@ -1313,12 +1377,14 @@ function kidForm(kid){
       let joined = UI.viewDate < todayKey() ? UI.viewDate : todayKey();
       if (S.startDate && S.startDate < joined) joined = S.startDate;
       S.kids.push({ id: uid(), name, phone, joined });
+      track('event/kid-added', 'إضافة ولد');
     }
     if (save()){ closeModal(); render(); toast(edit ? 'تم حفظ التعديلات' : `أهلاً بالبطل ${name} 🌅`); }
   });
 }
 function printCert(id){
   const k = getKid(id); if (!k || !S.certs[k.id]) return;
+  track('event/cert-print', 'طباعة شهادة');
   $('#print-area').innerHTML = certHTML(k, 'p');
   const doPrint = () => { try { window.print(); } catch(e){ toast('تعذّر فتح نافذة الطباعة', 'err'); } };
   // ننتظر تحميل الخطوط لتظهر الشهادة بأفضل شكل
@@ -1327,6 +1393,7 @@ function printCert(id){
 window.addEventListener('afterprint', () => { $('#print-area').innerHTML = ''; });
 function shareWA(id){
   const k = getKid(id); if (!k) return;
+  track('event/cert-whatsapp', 'مشاركة شهادة واتساب');
   const c = S.certs[k.id];
   const txt = `🏆 مبارك لبطلنا *${k.name}*\n\nأتمّ أربعينية صلاة الفجر في ${S.mosque}، بمواظبته على صلاة الفجر في المسجد لمدة ٤٠ يوماً${c && c.mode === 'streak' ? ' متتالياً' : ''} 🌅\n\nنسأل الله أن يجعله من رجال الفجر ويبارك فيه.\n«بشّر المشّائين في الظُّلَم إلى المساجد بالنور التامّ يوم القيامة»\n\n#رجال_الفجر`;
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
@@ -1409,6 +1476,7 @@ function openSettings(){
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
       <button class="btn-ghost" style="color:#B42318" id="st-reset">🗑️ حذف كل البيانات</button>
     </div><input type="file" id="st-file" accept="application/json,.json" hidden></div>
+    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور وعدد الشهادات) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل ولا اسم المسجد أبداً.</div>
     <div class="ver">رجال الفجر · الإصدار ${ar(APP_VERSION)} · البيانات محفوظة على هذا الجهاز فقط<br>صدقة جارية · من تطوير شركة MZ GOLDEN<br>«الدالّ على الخير كفاعله»</div>`);
   let mode = S.mode;
   $('#st-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#st-mode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1498,6 +1566,7 @@ document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, 
   }
   // تحديث اسم المسجد الافتراضي القديم
   if (S.mosque === 'مسجد الإخلاص'){ S.mosque = 'مسجد ببيلا الكبير'; save(); }
+  setTimeout(trackLaunch, 1500);
   if (!storageOK) setTimeout(() => toast('المتصفح يمنع التخزين المحلي — لن تُحفظ البيانات', 'err'), 600);
   // تفعيل العمل بدون إنترنت عند رفع التطبيق على رابط (لا يعمل عند فتح الملف مباشرة)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
