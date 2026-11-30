@@ -442,7 +442,7 @@ input{font-family:inherit}
 
 const LS_KEY = 'rijalAlFajr.v1';   // مفتاح التخزين
 const GOAL = 40;                   // هدف الأربعينية
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 
 /* ---------- أدوات مساعدة ---------- */
 /* ---------- إحصائيات استخدام مجهولة الهوية (GoatCounter) ----------
@@ -1096,9 +1096,14 @@ async function checkAnnounce(){
     const a = await r.json();
     if (!a || !a.id || !a.active) return;
     if (a.until && todayKey() > a.until) return;
+    // وقت البدء بتوقيت جوال الشيخ، مثل "2026-12-01T05:00"
+    if (a.from){ const f = new Date(a.from); if (!isNaN(f) && new Date() < f){ setTimeout(checkAnnounce, Math.min(f - new Date() + 2000, 6 * 3600e3)); return; } }
+    // شروط الاستخدام الفعلي: عدد أولاد أدنى، وحفظ حضور يوم واحد على الأقل
+    if (a.minKids && S.kids.length < a.minKids) return;
+    if (a.requireAttendance && !Object.keys(S.att).length) return;
     const seen = lsGet('rijalAlFajr.ann', []);
     if (seen.includes(a.id)) return;
-    if (a.cta === 'register' && S.registered) return;
+    if (a.cta === 'register' && S.registered && !a.includeRegistered) return;
     if (S.demo && a.skipDemo !== false) return;           // لا نزعج من يجرّب التطبيق لأول مرة
     if ($('#modal-root').classList.contains('open')) { setTimeout(checkAnnounce, 20000); return; }
     seen.push(a.id); lsSet('rijalAlFajr.ann', seen);
@@ -1665,6 +1670,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const t = todayKey();
   if (t !== UI.lastToday){ if (!UI.dirty){ UI.viewDate = t; UI.draft = null; } UI.lastToday = t; render(); }
+  setTimeout(checkAnnounce, 1500);
 });
 window.addEventListener('beforeunload', e => { if (UI.dirty){ e.preventDefault(); e.returnValue = ''; } });
 
