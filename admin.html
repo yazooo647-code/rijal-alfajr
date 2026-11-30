@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B2545">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة رجال الفجر</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* لوحة إدارة رجال الفجر — تقرأ الإحصائيات من GoatCounter API وتعرضها بالعربي */
+:root{--navy:#0B2545;--navy2:#13315C;--teal:#14B8A6;--teal-l:#7FD8CC;--gold:#C9A227;--gold-l:#E9CF74;--bg:#F6F8FA;--line:#E4E9F0;--muted:#6B7A90;
+  --gold-grad:linear-gradient(135deg,#9C7A12 0%,#E9CF74 30%,#C9A227 55%,#F3DD8A 78%,#A8841A 100%);--font:'Cairo','Segoe UI',Tahoma,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--navy);min-height:100vh;-webkit-text-size-adjust:100%}
+button,input,select{font-family:inherit}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px 40px}
+header{background:linear-gradient(170deg,#050f22,#0B2545 55%,#1a2d5a);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 70px;border-radius:0 0 28px 28px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;left:50%;bottom:-120px;width:600px;height:220px;margin-left:-300px;background:radial-gradient(ellipse,rgba(233,207,116,.35),transparent 70%)}
+header .wrap{position:relative;z-index:1;padding-bottom:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:42px;height:42px;border-radius:12px;box-shadow:0 0 0 2px rgba(233,207,116,.5)}
+.brand b{display:block;font-size:18px;font-weight:900;color:var(--gold-l)}
+.brand small{display:block;font-size:12px;color:rgba(255,255,255,.65);font-weight:600}
+.tbtn{background:rgba(255,255,255,.1);border:1px solid rgba(233,207,116,.3);color:var(--gold-l);font-weight:800;font-size:13px;padding:8px 12px;border-radius:11px;cursor:pointer}
+h1{font-size:24px;font-weight:900;margin-top:18px}
+.sub{font-size:13px;color:var(--teal-l);font-weight:700;margin-top:2px}
+.periods{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.periods button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;font-weight:800;font-size:13px;padding:8px 14px;border-radius:11px;cursor:pointer}
+.periods button.on{background:var(--gold-grad);color:#2a1f02;border-color:transparent}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:-50px;position:relative;z-index:2}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 12px;box-shadow:0 10px 26px -14px rgba(11,37,69,.35);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--c,var(--teal))}
+.kpi .ic{font-size:20px}
+.kpi b{display:block;font-size:30px;font-weight:900;line-height:1.2;margin-top:2px}
+.kpi span{display:block;font-size:12.5px;font-weight:800;color:var(--navy)}
+.kpi small{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:2px;line-height:1.5}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px;box-shadow:0 6px 18px -12px rgba(11,37,69,.3)}
+.card h2{font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px}
+.card h2::before{content:"";width:6px;height:18px;border-radius:4px;background:var(--gold-grad)}
+.card .lead{font-size:13px;color:var(--muted);font-weight:600;margin-top:4px;line-height:1.7}
+.chart{margin-top:12px;width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:12px;font-weight:700;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th{font-size:12px;color:var(--muted);font-weight:800;text-align:right;padding:8px 6px;border-bottom:1.5px solid var(--line)}
+td{padding:10px 6px;border-bottom:1px solid var(--line);font-weight:700;vertical-align:middle}
+td.num{font-weight:900}
+td .city{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:3px 9px;border-radius:9px;background:#E8F8F6;color:#0F8F80}
+.pill.g{background:#FBF5E3;color:#8E6B0C}
+.hide-btn{font-size:11.5px;font-weight:800;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;cursor:pointer}
+.empty{font-size:13.5px;color:var(--muted);font-weight:700;padding:18px 4px;text-align:center}
+.funnel{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.frow{display:grid;grid-template-columns:150px 1fr 54px;gap:10px;align-items:center;font-size:13px;font-weight:800}
+.fbar{height:26px;border-radius:8px;background:var(--bg);overflow:hidden}
+.fbar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#14B8A6,#7FD8CC)}
+.frow .v{text-align:left;font-weight:900}
+.setup{max-width:520px;margin:-40px auto 0;position:relative;z-index:2}
+.setup ol{margin:10px 20px 0 0;font-size:14px;font-weight:600;line-height:2;list-style:arabic-indic}
+.setup input{width:100%;margin-top:12px;padding:13px 14px;border-radius:13px;border:1.5px solid var(--line);font-size:16px;direction:ltr;background:var(--bg)}
+.btn{width:100%;margin-top:12px;padding:14px;border-radius:14px;border:0;font-size:16px;font-weight:900;color:#2a1f02;background:var(--gold-grad);cursor:pointer}
+.err{color:#B42318;font-size:13px;font-weight:800;margin-top:8px;min-height:1em}
+.foot{text-align:center;font-size:12px;color:var(--muted);font-weight:600;margin-top:22px;line-height:1.9}
+.foot a{color:var(--navy);font-weight:800}
+.loading{opacity:.5;pointer-events:none}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}.frow{grid-template-columns:118px 1fr 44px}.kpi b{font-size:26px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div class="brand"><img src="icon-192.png" alt=""><div><b>لوحة رجال الفجر</b><small>إحصائيات استخدام التطبيق</small></div></div>
+    <div id="topActions"></div>
+  </div>
+  <h1 id="title">أهلاً بك 👋</h1>
+  <div class="sub" id="subtitle">نظرة واضحة على من يستخدم التطبيق وكيف</div>
+  <div class="periods" id="periods"></div>
+</div></header>
+<main class="wrap" id="main"></main>
+
+<script>
+'use strict';
+/* ===== الإعدادات ===== */
+const SITE = 'rijal-alfajr';
+const API = `https://${SITE}.goatcounter.com/api/v0`;
+const TK = 'rfAdmin.token', HK = 'rfAdmin.hidden';
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const ar = v => String(v).replace(/\d/g, d => AR[d]);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+const ls = { get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+const PERIODS = [[7, 'آخر ٧ أيام'], [30, 'آخر ٣٠ يوماً'], [90, 'آخر ٣ أشهر'], [365, 'آخر سنة']];
+let days = ls.get('rfAdmin.days', 30);
+let data = null;
+
+/* ===== قراءة الإحصائيات ===== */
+async function api(path, params){
+  const q = new URLSearchParams(params).toString();
+  const r = await fetch(`${API}${path}?${q}`, { headers: { Authorization: 'Bearer ' + ls.get(TK, '') } });
+  if (r.status === 401 || r.status === 403) throw new Error('auth');
+  if (r.status === 429) throw new Error('rate');
+  if (!r.ok) throw new Error('http ' + r.status);
+  return r.json();
+}
+async function load(){
+  const end = new Date(); const start = new Date(Date.now() - (days - 1) * 864e5);
+  const iso = d => d.toISOString().slice(0, 10);
+  const p = { start: iso(start) + 'T00:00:00Z', end: iso(end) + 'T23:59:59Z', limit: 100, group: 'day' };
+  let hits = [], more = true, guard = 0;
+  while (more && guard++ < 10){
+    const q = { ...p }; if (hits.length) q.exclude_paths = hits.map(h => h.path_id).join(',');
+    const res = await api('/stats/hits', q);
+    hits = hits.concat(res.hits || []); more = !!res.more;
+  }
+  return { hits, start, end };
+}
+
+/* ===== تحويل البيانات لأرقام مفهومة ===== */
+const EV = {
+  'event/new-device':       ['📱', 'أجهزة جديدة', 'عدد الجوالات التي فتحت التطبيق لأول مرة', '#14B8A6'],
+  'event/started-real':     ['🚀', 'بدأوا فعلياً', 'مسحوا البيانات التجريبية وبدأوا بأولادهم', '#0F8F80'],
+  'event/attendance-saved': ['📋', 'أيام حضور حُفظت', 'كل يوم حضور سجّله شيخ في مسجده', '#C9A227'],
+  'event/kid-added':        ['👦', 'أولاد أُضيفوا', 'أجهزة أضافت أولاداً (تقريبي)', '#13315C'],
+  'event/notify-sent':      ['📲', 'بشارات للأهل', 'أجهزة أرسلت بشارات واتساب (تقريبي)', '#25D366'],
+  'event/certificate':      ['🏆', 'شهادات صدرت', 'أولاد أتمّوا الأربعين', '#C9A227'],
+  'event/installed':        ['⬇️', 'ثُبّت على الشاشة', 'أضافوا التطبيق للشاشة الرئيسية', '#7FD8CC'],
+  'event/share-app':        ['🔗', 'شاركوا التطبيق', 'ضغطوا «مشاركة التطبيق» مع مسجد آخر', '#8E6B0C']
+};
+function sumPath(path){ const h = data.hits.find(x => x.path === path || x.path === '/' + path); return h ? h.count : 0; }
+function seriesOf(path){ const h = data.hits.find(x => x.path === path || x.path === '/' + path); const m = {}; (h ? h.stats : []).forEach(s => m[s.day] = s.daily); return m; }
+function mosques(){
+  const hidden = ls.get(HK, []);
+  const map = new Map();
+  data.hits.filter(h => /^\/?mosque\//.test(h.path)).forEach(h => {
+    const parts = h.path.replace(/^\/?mosque\//, '').split('/');
+    const city = parts[0] || '—', name = parts.slice(1).join('/') || '—';
+    const t = (h.title || '').split(' — ');
+    const kids = (t[2] || '').replace('أولاد:', '').trim() || '—';
+    const daysOn = (h.stats || []).filter(s => s.daily > 0).map(s => s.day).sort();
+    const last = daysOn[daysOn.length - 1] || '';
+    const key = name + '|' + city;
+    const prev = map.get(key);
+    if (!prev || last > prev.last) map.set(key, { key, name, city, kids, last, first: (prev && prev.first < daysOn[0]) ? prev.first : daysOn[0] || '' });
+  });
+  return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => b.last.localeCompare(a.last));
+}
+function fmtDay(d){ try { return new Intl.DateTimeFormat('ar-SY-u-nu-arab', { day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00:00')); } catch(e){ return d; } }
+
+/* ===== الرسم ===== */
+function chartSVG(){
+  const a = seriesOf('event/active-day'), b = seriesOf('event/attendance-saved');
+  const list = []; for (let i = days - 1; i >= 0; i--){ const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push([d, a[d] || 0, b[d] || 0]); }
+  const W = 640, H = 300, pl = 40, pb = 40, pt = 16, n = list.length;
+  const max = Math.max(4, ...list.map(x => Math.max(x[1], x[2])));
+  const step = Math.ceil(max / 4); const top = step * 4;
+  const bw = (W - pl - 10) / n;
+  const y = v => pt + (H - pt - pb) * (1 - v / top);
+  let g = '';
+  for (let i = 0; i <= 4; i++){ const v = step * i; g += `<line x1="${pl}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="#E4E9F0"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="16" fill="#6B7A90" font-family="Cairo">${ar(v)}</text>`; }
+  list.forEach(([d, act, att], i) => {
+    const x = W - 6 - (i + 1) * bw;                     // من اليمين لليسار (الأحدث يساراً كالقراءة الزمنية العربية)
+    const w = Math.max(2, bw * .38);
+    g += `<rect x="${x + bw * .1}" y="${y(act)}" width="${w}" height="${H - pb - y(act)}" rx="2" fill="#14B8A6"><title>${fmtDay(d)}: ${ar(act)} جهاز نشط</title></rect>`;
+    g += `<rect x="${x + bw * .1 + w + 1}" y="${y(att)}" width="${w}" height="${H - pb - y(att)}" rx="2" fill="#C9A227"><title>${fmtDay(d)}: ${ar(att)} يوم حضور محفوظ</title></rect>`;
+    const every = n <= 10 ? 2 : n <= 31 ? 7 : n <= 92 ? 14 : 60;
+    if ((n - 1 - i) % every === 0) g += `<text x="${x + bw / 2}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#6B7A90" font-family="Cairo">${fmtDay(d)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+function render(){
+  const tok = ls.get(TK, '');
+  $('#periods').innerHTML = tok ? PERIODS.map(([d, l]) => `<button class="${d === days ? 'on' : ''}" data-d="${d}">${l}</button>`).join('') : '';
+  $('#topActions').innerHTML = tok ? `<button class="tbtn" id="refresh">↻ تحديث</button>` : '';
+  if (!tok) return setupView();
+  if (!data) { $('#main').innerHTML = `<div class="card setup"><div class="empty">⏳ جاري جلب الإحصائيات…</div></div>`; return; }
+  const ms = mosques();
+  const devices = sumPath('event/new-device');
+  $('#title').textContent = `${ar(devices)} ${devices === 1 ? 'جهاز' : 'جهازاً'} استخدم التطبيق`;
+  $('#subtitle').textContent = `${PERIODS.find(p => p[0] === days)[1]} · ${ar(ms.length)} مسجد عرّف بنفسه`;
+  const k = (path, extra) => { const [ic, lbl, hint, c] = EV[path]; return `<div class="kpi" style="--c:${c}"><div class="ic">${ic}</div><b>${ar(sumPath(path))}</b><span>${lbl}</span><small>${hint}</small></div>`; };
+  const funnel = [['event/new-device', 'فتحوا التطبيق'], ['event/started-real', 'بدأوا فعلياً'], ['event/kid-added', 'أضافوا أولاداً'], ['event/attendance-saved', 'سجّلوا حضوراً'], ['event/notify-sent', 'أرسلوا بشارات']];
+  const fmax = Math.max(1, ...funnel.map(f => sumPath(f[0])));
+  $('#main').innerHTML = `
+    <section class="kpis">
+      <div class="kpi" style="--c:#C9A227"><div class="ic">🕌</div><b>${ar(ms.length)}</b><span>مساجد عرّفت بنفسها</span><small>من ضغط «عرّفنا بمسجدك»</small></div>
+      ${k('event/new-device')}${k('event/attendance-saved')}${k('event/certificate')}
+      ${k('event/started-real')}${k('event/kid-added')}${k('event/notify-sent')}${k('event/installed')}
+    </section>
+
+    <div class="card"><h2>المساجد التي عرّفت بنفسها</h2>
+      <p class="lead">الأحدث أولاً. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
+      ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الأولاد</th><th>آخر تحديث</th><th></th></tr></thead><tbody>
+        ${ms.map(m => `<tr><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td><span class="pill ${m.kids === '٠' ? 'g' : ''}">${esc(m.kids)}</span></td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">لم يعرّف أي مسجد بنفسه في هذه الفترة بعد.</div>`}
+    </div>
+
+    <div class="card"><h2>النشاط اليومي</h2>
+      <p class="lead">كم جهازاً فتح التطبيق كل يوم، وكم يوم حضور حُفظ فعلاً.</p>
+      ${chartSVG()}
+      <div class="legend"><span><i style="background:#14B8A6"></i>أجهزة نشطة</span><span><i style="background:#C9A227"></i>أيام حضور محفوظة</span></div>
+    </div>
+
+    <div class="card"><h2>رحلة المستخدم</h2>
+      <p class="lead">من فتح التطبيق إلى الاستخدام الكامل — أين يتوقف الشيوخ؟</p>
+      <div class="funnel">${funnel.map(([p, l]) => { const v = sumPath(p); return `<div class="frow"><span>${l}</span><div class="fbar"><i style="width:${Math.max(2, v / fmax * 100)}%"></i></div><span class="v">${ar(v)}</span></div>`; }).join('')}</div>
+    </div>
+
+    <div class="foot">الأرقام من GoatCounter وتُحسب «زوار مختلفين» لكل حدث، لذا بعضها تقريبي.<br>
+      آخر تحديث: ${new Intl.DateTimeFormat('ar-SY-u-nu-arab', { hour: 'numeric', minute: '2-digit' }).format(new Date())} ·
+      <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">اللوحة الأصلية</a> ·
+      <a href="./" target="_blank" rel="noopener">فتح التطبيق</a> ·
+      <a href="#" id="logout">تسجيل الخروج</a></div>`;
+}
+
+function setupView(){
+  $('#title').textContent = 'اربط اللوحة بحسابك';
+  $('#subtitle').textContent = 'مرة واحدة فقط على هذا الجهاز';
+  $('#main').innerHTML = `<div class="card setup"><h2>مفتاح الإحصائيات (API)</h2>
+    <ol>
+      <li>افتح <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">${SITE}.goatcounter.com</a> وسجّل دخولك.</li>
+      <li>من القائمة العلوية اضغط على <b>اسم حسابك</b> ثم <b>API</b>.</li>
+      <li>أنشئ مفتاحاً جديداً، وفعّل فقط <b>Read statistics</b>، ثم احفظه.</li>
+      <li>انسخ المفتاح والصقه هنا.</li>
+    </ol>
+    <input id="tok" placeholder="الصق المفتاح هنا" autocomplete="off" spellcheck="false">
+    <button class="btn" id="save">ربط وعرض الإحصائيات</button>
+    <div class="err" id="err"></div>
+    <p class="lead" style="margin-top:10px">🔒 المفتاح يُحفظ على هذا الجهاز فقط، ولا يُرسل لأي مكان غير GoatCounter.</p></div>`;
+}
+
+async function refresh(){
+  $('#main').classList.add('loading');
+  try { data = await load(); render(); }
+  catch(e){
+    data = null;
+    if (e.message === 'auth'){ ls.set(TK, ''); render(); const er = $('#err'); if (er) er.textContent = 'المفتاح غير صحيح أو بلا صلاحية «Read statistics».'; }
+    else { $('#main').innerHTML = `<div class="card setup"><div class="empty">تعذّر جلب الإحصائيات ${e.message === 'rate' ? '(طلبات كثيرة، انتظر دقيقة)' : '— تأكد من الإنترنت'}.<br><button class="btn" id="refresh" style="max-width:220px">إعادة المحاولة</button></div></div>`; }
+  } finally { $('#main').classList.remove('loading'); }
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,a'); if (!t) return;
+  if (t.id === 'save'){ const v = $('#tok').value.trim(); if (v.length < 20){ $('#err').textContent = 'المفتاح قصير — تأكد من نسخه كاملاً.'; return; } ls.set(TK, v); data = null; render(); refresh(); }
+  else if (t.id === 'refresh') refresh();
+  else if (t.dataset.d){ days = +t.dataset.d; ls.set('rfAdmin.days', days); data = null; render(); refresh(); }
+  else if (t.dataset.hide){ const h = ls.get(HK, []); h.push(t.dataset.hide); ls.set(HK, h); render(); }
+  else if (t.id === 'logout'){ e.preventDefault(); if (confirm('إزالة المفتاح من هذا الجهاز؟')){ ls.set(TK, ''); data = null; render(); } }
+});
+
+render();
+if (ls.get(TK, '')) refresh();
+</script>
+</body>
+</html>
