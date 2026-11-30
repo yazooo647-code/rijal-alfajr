@@ -64,6 +64,26 @@ td .city{display:block;font-size:12px;color:var(--muted);font-weight:600}
 .setup input{width:100%;margin-top:12px;padding:13px 14px;border-radius:13px;border:1.5px solid var(--line);font-size:16px;direction:ltr;background:var(--bg)}
 .btn{width:100%;margin-top:12px;padding:14px;border-radius:14px;border:0;font-size:16px;font-weight:900;color:#2a1f02;background:var(--gold-grad);cursor:pointer}
 .err{color:#B42318;font-size:13px;font-weight:800;margin-top:8px;min-height:1em}
+.tabsw{display:flex;gap:6px;margin-top:14px}
+.tabsw button{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;font-weight:900;font-size:14px;padding:10px;border-radius:12px;cursor:pointer}
+.tabsw button.on{background:#fff;color:var(--navy)}
+.f{margin-top:12px}.f label{display:block;font-size:13px;font-weight:800;margin-bottom:6px}
+.f input,.f textarea,.f select{width:100%;padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;font-weight:600;background:var(--bg);color:var(--navy);outline:none}
+.f textarea{min-height:130px;line-height:1.8;resize:vertical}
+.f .hint{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:4px;line-height:1.7}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two > *{min-width:0}
+.f input[type=date],.f input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;min-height:48px;font-size:14px}
+body{overflow-x:hidden}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;margin-top:10px}
+.chk input{width:20px;height:20px}
+.prev{margin-top:14px;border:1.5px dashed rgba(201,162,39,.6);border-radius:16px;padding:16px;background:#FFFDF6}
+.prev h3{font-size:17px;font-weight:900}.prev p{font-size:14px;color:var(--muted);font-weight:600;white-space:pre-line;margin-top:6px;line-height:1.9}
+.prev .pb{display:flex;gap:8px;margin-top:12px}.prev .pb span{flex:1;text-align:center;padding:10px;border-radius:12px;font-weight:900;font-size:14px;background:var(--bg);border:1px solid var(--line)}
+.prev .pb span.g{background:var(--gold-grad);border:0;color:#2a1f02}
+.cur{font-size:13px;font-weight:700;background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:10px;line-height:1.8}
+.btn2{width:100%;margin-top:10px;padding:12px;border-radius:13px;font-size:14px;font-weight:900;cursor:pointer;background:var(--bg);color:var(--navy);border:1px solid var(--line)}
+.ok{color:#0F8F80;font-size:13.5px;font-weight:800;margin-top:8px;min-height:1em}
 .foot{text-align:center;font-size:12px;color:var(--muted);font-weight:600;margin-top:22px;line-height:1.9}
 .foot a{color:var(--navy);font-weight:800}
 .loading{opacity:.5;pointer-events:none}
@@ -96,6 +116,8 @@ const ls = { get(k, d){ try { const v = localStorage.getItem(k); return v === nu
 const PERIODS = [[7, 'آخر ٧ أيام'], [30, 'آخر ٣٠ يوماً'], [90, 'آخر ٣ أشهر'], [365, 'آخر سنة']];
 let days = ls.get('rfAdmin.days', 30);
 let data = null;
+let view = 'stats';
+const GH = { owner: 'yazooo647-code', repo: 'rijal-alfajr', file: 'announce.json', key: 'rfAdmin.gh' };
 
 /* ===== قراءة الإحصائيات ===== */
 async function api(path, params){
@@ -176,6 +198,9 @@ function chartSVG(){
 
 function render(){
   const tok = ls.get(TK, '');
+  $('#tabsw') || $('#periods').insertAdjacentHTML('beforebegin', '<div class="tabsw" id="tabsw"></div>');
+  $('#tabsw').innerHTML = `<button class="${view === 'stats' ? 'on' : ''}" data-v="stats">📊 الإحصائيات</button><button class="${view === 'msg' ? 'on' : ''}" data-v="msg">📣 الرسائل</button>`;
+  if (view === 'msg'){ $('#periods').innerHTML = ''; $('#topActions').innerHTML = ''; return msgView(); }
   $('#periods').innerHTML = tok ? PERIODS.map(([d, l]) => `<button class="${d === days ? 'on' : ''}" data-d="${d}">${l}</button>`).join('') : '';
   $('#topActions').innerHTML = tok ? `<button class="tbtn" id="refresh">↻ تحديث</button>` : '';
   if (!tok) return setupView();
@@ -219,6 +244,110 @@ function render(){
       <a href="#" id="logout">تسجيل الخروج</a></div>`;
 }
 
+/* ===== إرسال رسالة لكل الشيوخ عبر announce.json على GitHub ===== */
+const b64 = str => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+const unb64 = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/\n/g, '')), c => c.charCodeAt(0)));
+async function gh(method, body){
+  const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.file}`, {
+    method, headers: { Authorization: 'Bearer ' + ls.get(GH.key, '').trim(), Accept: 'application/vnd.github+json' },
+    body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 || r.status === 403) throw new Error('gh-auth');
+  if (!r.ok) throw new Error('gh ' + r.status);
+  return r.json();
+}
+let current = null;
+async function loadCurrent(){
+  try { const j = await gh('GET'); current = { sha: j.sha, a: JSON.parse(unb64(j.content)) }; }
+  catch(e){ current = { err: e.message }; }
+  if (view === 'msg') msgView();
+}
+function curLine(){
+  if (!current) return 'جاري قراءة الرسالة الحالية…';
+  if (current.err) return current.err === 'gh-auth' ? '⚠️ مفتاح GitHub غير صحيح أو بلا صلاحية الكتابة.' : 'تعذّر قراءة الرسالة الحالية.';
+  const a = current.a || {};
+  return a.active ? `🟢 فعّالة الآن: <b>${esc(a.title || '')}</b>${a.from ? ' · تبدأ ' + esc(a.from.replace('T', ' ')) : ''}${a.until ? ' · حتى ' + esc(a.until) : ''}` : '⚪ لا توجد رسالة فعّالة حالياً.';
+}
+function msgView(){
+  $('#title').textContent = 'رسالة لكل الشيوخ';
+  $('#subtitle').textContent = 'تظهر داخل التطبيق عند فتحه، مرة واحدة لكل شيخ';
+  if (!ls.get(GH.key, '')){
+    $('#main').innerHTML = `<div class="card setup"><h2>اربط اللوحة بـ GitHub (مرة واحدة)</h2>
+      <ol>
+        <li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">إنشاء مفتاح GitHub</a> وأنت داخل على حسابك.</li>
+        <li>سمّه «لوحة رجال الفجر»، واختر مدة صلاحية (مثلاً سنة).</li>
+        <li>في <b>Repository access</b> اختر <b>Only select repositories</b> ثم <b>rijal-alfajr</b>.</li>
+        <li>في <b>Permissions</b> ← <b>Contents</b> اختر <b>Read and write</b>.</li>
+        <li>اضغط <b>Generate token</b>، وانسخ المفتاح والصقه هنا.</li>
+      </ol>
+      <input id="ghtok" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+      <button class="btn" id="ghsave">ربط</button><div class="err" id="gherr"></div>
+      <p class="lead" style="margin-top:10px">🔒 المفتاح يُحفظ على هذا الجهاز فقط، ولا يملك صلاحية إلا على مستودع التطبيق. لا تفتح اللوحة على جهاز غيرك.</p></div>`;
+    return;
+  }
+  if (!current) loadCurrent();
+  const d = ls.get('rfAdmin.draft', {});
+  $('#main').innerHTML = `<div class="card" style="margin-top:-50px;position:relative;z-index:2"><h2>الرسالة الحالية</h2>
+      <div class="cur">${curLine()}</div>
+      ${current && current.a && current.a.active ? '<button class="btn2" id="stopmsg">⏹ إيقاف الرسالة الحالية</button>' : ''}</div>
+    <div class="card"><h2>رسالة جديدة</h2>
+      <div class="f"><label>العنوان</label><input id="m-t" maxlength="60" value="${esc(d.t || '')}" placeholder="مثال: 🌅 تقبّل الله صلاتكم شيخنا"></div>
+      <div class="f"><label>النص</label><textarea id="m-b" maxlength="600" placeholder="اكتب رسالتك… كل سطر جديد يظهر كسطر في التطبيق">${esc(d.b || '')}</textarea></div>
+      <div class="f"><label>الزر في أسفل الرسالة</label><select id="m-c">
+        <option value="none" ${d.c === 'none' || !d.c ? 'selected' : ''}>زر «حسناً» فقط</option>
+        <option value="register" ${d.c === 'register' ? 'selected' : ''}>زر «عرّفنا بمسجدك»</option>
+        <option value="link" ${d.c === 'link' ? 'selected' : ''}>زر يفتح رابطاً</option></select></div>
+      <div id="linkF" class="two" style="display:${d.c === 'link' ? 'grid' : 'none'}">
+        <div class="f"><label>الرابط</label><input id="m-l" dir="ltr" value="${esc(d.l || '')}" placeholder="https://…"></div>
+        <div class="f"><label>نص الزر</label><input id="m-lt" maxlength="25" value="${esc(d.lt || '')}" placeholder="مثال: شاهد الفيديو"></div></div>
+      <div class="two">
+        <div class="f"><label>تبدأ الظهور (اختياري)</label><input id="m-f" type="datetime-local" value="${esc(d.f || '')}"><div class="hint">فارغ = فوراً. بتوقيت جوال الشيخ.</div></div>
+        <div class="f"><label>آخر يوم للظهور</label><input id="m-u" type="date" value="${esc(d.u || new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10))}"></div></div>
+      <label class="chk"><input type="checkbox" id="m-r" ${d.r ? 'checked' : ''}> تظهر أيضاً لمن عرّف بمسجده سابقاً (لزر «عرّفنا بمسجدك»)</label>
+      <label class="chk"><input type="checkbox" id="m-d" ${d.dm !== false ? 'checked' : ''}> تظهر أيضاً لمن ما زال على البيانات التجريبية</label>
+      <div class="prev" id="prev"></div>
+      <button class="btn" id="sendmsg">📣 إرسال لكل الشيوخ</button>
+      <div class="ok" id="mok"></div><div class="err" id="merr"></div>
+      <p class="lead">تظهر خلال دقيقة إلى دقيقتين من الإرسال، لكل شيخ يفتح التطبيق وهو متصل بالإنترنت، مرة واحدة فقط.</p></div>
+    <div class="foot"><a href="#" id="ghout">إزالة مفتاح GitHub من هذا الجهاز</a></div>`;
+  preview();
+}
+function readForm(){
+  const v = { t: $('#m-t').value.trim(), b: $('#m-b').value.trim(), c: $('#m-c').value, l: $('#m-l').value.trim(), lt: $('#m-lt').value.trim(), f: $('#m-f').value, u: $('#m-u').value, r: $('#m-r').checked, dm: $('#m-d').checked };
+  ls.set('rfAdmin.draft', v); return v;
+}
+function preview(){
+  const v = readForm();
+  $('#linkF').style.display = v.c === 'link' ? 'grid' : 'none';
+  const btns = v.c === 'register' ? '<span>لاحقاً</span><span class="g">🤍 عرّفنا بمسجدك</span>' : v.c === 'link' ? `<span>إغلاق</span><span class="g">${esc(v.lt || 'فتح')}</span>` : '<span class="g">حسناً</span>';
+  $('#prev').innerHTML = `<div style="font-size:11px;font-weight:800;color:#8E6B0C;margin-bottom:6px">معاينة كما تظهر للشيخ</div><h3>${esc(v.t || 'العنوان')}</h3><p>${esc(v.b || 'نص الرسالة…')}</p><div class="pb">${btns}</div>`;
+}
+async function sendMsg(stop){
+  const err = $('#merr'), ok = $('#mok'); if (err) err.textContent = ''; if (ok) ok.textContent = '';
+  let a;
+  if (stop){ a = { ...(current.a || {}), active: false }; }
+  else {
+    const v = readForm();
+    if (v.t.length < 3 || v.b.length < 5){ err.textContent = 'اكتب عنواناً ونصاً للرسالة.'; return; }
+    if (v.c === 'link' && !/^https:\/\//.test(v.l)){ err.textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
+    a = { id: 'msg-' + Date.now(), active: true, cta: v.c === 'register' ? 'register' : 'none', title: v.t, body: v.b, until: v.u || undefined,
+      from: v.f || undefined, includeRegistered: v.c === 'register' ? v.r : undefined, skipDemo: !v.dm };
+    if (v.c === 'link'){ a.link = v.l; a.linkText = v.lt || 'فتح'; }
+    if (!confirm('إرسال هذه الرسالة لكل الشيوخ؟')) return;
+  }
+  const btn = stop ? $('#stopmsg') : $('#sendmsg'); if (btn){ btn.disabled = true; btn.textContent = '⏳ جاري الإرسال…'; }
+  try {
+    if (!current || current.err) await loadCurrent();
+    const res = await gh('PUT', { message: stop ? 'إيقاف رسالة الشيوخ' : 'رسالة جديدة للشيوخ: ' + a.title, content: b64(JSON.stringify(a, null, 2) + '\n'), sha: current && current.sha, branch: 'main' });
+    current = { sha: res.content.sha, a };
+    if (!stop) ls.set('rfAdmin.draft', {});
+    msgView();
+    $('#mok').textContent = stop ? 'تم إيقاف الرسالة ✓' : '✓ أُرسلت. تظهر للشيوخ خلال دقيقة أو دقيقتين عند فتح التطبيق.';
+  } catch(e){
+    if (btn){ btn.disabled = false; btn.textContent = stop ? '⏹ إيقاف الرسالة الحالية' : '📣 إرسال لكل الشيوخ'; }
+    $('#merr').textContent = e.message === 'gh-auth' ? 'مفتاح GitHub غير صحيح أو بلا صلاحية Contents: Read and write.' : e.message === 'gh 409' ? 'تغيّر الملف من مكان آخر — أعد تحميل الصفحة وحاول مجدداً.' : 'تعذّر الإرسال: ' + e.message;
+  }
+}
+
 function setupView(){
   $('#title').textContent = 'اربط اللوحة بحسابك';
   $('#subtitle').textContent = 'مرة واحدة فقط على هذا الجهاز';
@@ -240,6 +369,7 @@ async function refresh(){
   try { data = await load(); render(); }
   catch(e){
     data = null;
+    if (view !== 'stats') return;
     if (e.message === 'auth'){ ls.set(TK, ''); render(); const er = $('#err'); if (er) er.textContent = 'المفتاح غير صحيح أو بلا صلاحية «Read statistics».'; }
     else {
       const why = e.message === 'rate' ? 'طلبات كثيرة، انتظر دقيقة ثم أعد المحاولة.'
@@ -256,6 +386,11 @@ async function refresh(){
 document.addEventListener('click', e => {
   const t = e.target.closest('button,a'); if (!t) return;
   if (t.id === 'save'){ const v = $('#tok').value.trim(); if (v.length < 20){ $('#err').textContent = 'المفتاح قصير — تأكد من نسخه كاملاً.'; return; } ls.set(TK, v); data = null; render(); refresh(); }
+  else if (t.dataset.v){ view = t.dataset.v; render(); if (view === 'stats' && ls.get(TK, '') && !data) refresh(); }
+  else if (t.id === 'ghsave'){ const v = $('#ghtok').value.trim(); if (v.length < 20){ $('#gherr').textContent = 'المفتاح قصير — انسخه كاملاً.'; return; } ls.set(GH.key, v); current = null; msgView(); }
+  else if (t.id === 'ghout'){ e.preventDefault(); if (confirm('إزالة مفتاح GitHub من هذا الجهاز؟')){ ls.set(GH.key, ''); current = null; msgView(); } }
+  else if (t.id === 'sendmsg') sendMsg(false);
+  else if (t.id === 'stopmsg'){ if (confirm('إيقاف الرسالة الحالية؟')) sendMsg(true); }
   else if (t.id === 'refresh') refresh();
   else if (t.id === 'logout2'){ ls.set(TK, ''); data = null; render(); }
   else if (t.dataset.d){ days = +t.dataset.d; ls.set('rfAdmin.days', days); data = null; render(); refresh(); }
@@ -263,6 +398,8 @@ document.addEventListener('click', e => {
   else if (t.id === 'logout'){ e.preventDefault(); if (confirm('إزالة المفتاح من هذا الجهاز؟')){ ls.set(TK, ''); data = null; render(); } }
 });
 
+document.addEventListener('input', e => { if (view === 'msg' && e.target.closest('#main .card') && $('#prev')) preview(); });
+document.addEventListener('change', e => { if (view === 'msg' && $('#prev')) preview(); });
 render();
 if (ls.get(TK, '')) refresh();
 </script>
