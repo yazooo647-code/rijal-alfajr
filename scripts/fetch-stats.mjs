@@ -34,6 +34,11 @@ async function hitsFor(days) {
   return hits.map(h => ({ path: h.path, title: h.title, count: h.count, event: h.event, stats: (h.stats || []).map(s => ({ day: s.day, daily: s.daily })) }));
 }
 
+// فحص سريع للاتصال (يظهر في سجل التشغيل)
+for (const ep of ['/me', '/stats/total', '/paths']) {
+  const r = await fetch(`${API}${ep}`, { headers: { Authorization: `Bearer ${GC_TOKEN}`, 'Content-Type': 'application/json' } });
+  console.log('probe', ep, r.status, (await r.text()).slice(0, 160).replace(/"(token|email)":"[^"]*"/g, '"$1":"…"'));
+}
 const periods = {};
 for (const d of [7, 30, 90, 365]) { periods[d] = await hitsFor(d); await sleep(800); }
 const plain = JSON.stringify({ periods });
