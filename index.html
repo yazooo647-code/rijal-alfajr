@@ -1103,7 +1103,7 @@ async function checkAnnounce(){
   try {
     const r = await fetch('https://yazooo647-code.github.io/rijal-alfajr/announce.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return;
-    const a = await r.json();
+    let a = await r.json();
     if (!a || !a.id || !a.active) return;
     if (a.until && todayKey() > a.until) return;
     // وقت البدء بتوقيت جوال الشيخ، مثل "2026-12-01T05:00"
@@ -1116,6 +1116,10 @@ async function checkAnnounce(){
     if (a.cta === 'register' && S.registered && !a.includeRegistered) return;
     if (S.demo && a.skipDemo !== false) return;           // لا نزعج من يجرّب التطبيق لأول مرة
     if ($('#modal-root').classList.contains('open')) { setTimeout(checkAnnounce, 20000); return; }
+    // نسخة خاصة لمن عرّفنا بمسجده (شكر بدل طلب التسجيل)
+    if (S.registered && (a.bodyRegistered || a.titleRegistered)){
+      a = Object.assign({}, a, { title: a.titleRegistered || a.title, body: a.bodyRegistered || a.body, cta: a.ctaRegistered || 'none' });
+    }
     seen.push(a.id); lsSet('rijalAlFajr.ann', seen);
     track('event/announce-shown', 'عرض رسالة: ' + a.id);
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
