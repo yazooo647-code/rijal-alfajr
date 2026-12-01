@@ -12,7 +12,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function api(path, params) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const r = await fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${GC_TOKEN}`, 'Content-Type': 'application/json' } });
-    if (r.status === 429) { await sleep(3000 * (attempt + 1)); continue; }
+    // 429 = طلبات كثيرة؛ 404/5xx أحياناً عابرة في GoatCounter — نعيد المحاولة
+    if (r.status === 429 || r.status === 404 || r.status >= 500) { if (attempt < 3) { await sleep(3000 * (attempt + 1)); continue; } }
     if (!r.ok) throw new Error(`GoatCounter ${r.status}: ${await r.text()}`);
     return r.json();
   }
@@ -34,11 +35,6 @@ async function hitsFor(days) {
   return hits.map(h => ({ path: h.path, title: h.title, count: h.count, event: h.event, stats: (h.stats || []).map(s => ({ day: s.day, daily: s.daily })) }));
 }
 
-// فحص سريع للاتصال (يظهر في سجل التشغيل)
-for (const ep of ['/me', '/stats/total', '/paths']) {
-  const r = await fetch(`${API}${ep}`, { headers: { Authorization: `Bearer ${GC_TOKEN}`, 'Content-Type': 'application/json' } });
-  console.log('probe', ep, r.status, (await r.text()).slice(0, 160).replace(/"(token|email)":"[^"]*"/g, '"$1":"…"'));
-}
 const periods = {};
 for (const d of [7, 30, 90, 365]) { periods[d] = await hitsFor(d); await sleep(800); }
 const plain = JSON.stringify({ periods });
