@@ -106,8 +106,8 @@ body{overflow-x:hidden}
 'use strict';
 /* ===== الإعدادات ===== */
 const SITE = 'rijal-alfajr';
-const API = `https://${SITE}.goatcounter.com/api/v0`;
-const TK = 'rfAdmin.token', HK = 'rfAdmin.hidden';
+const TK = 'rfAdmin.pass', HK = 'rfAdmin.hidden';
+let decoded = null;   // الأرقام بعد فك التشفير (كل الفترات)
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = v => String(v).replace(/\d/g, d => AR[d]);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -119,28 +119,31 @@ let data = null;
 let view = 'stats';
 const GH = { owner: 'yazooo647-code', repo: 'rijal-alfajr', file: 'announce.json', key: 'rfAdmin.gh' };
 
-/* ===== قراءة الإحصائيات ===== */
-async function api(path, params){
-  const q = new URLSearchParams(params).toString();
-  let r;
-  try { r = await fetch(`${API}${path}?${q}`, { headers: { Authorization: 'Bearer ' + ls.get(TK, '').trim() } }); }
-  catch(e){ throw new Error('net'); }   // الطلب لم يصل: إنترنت مقطوع أو حاجب إعلانات/VPN يحجب goatcounter.com
-  if (r.status === 401 || r.status === 403) throw new Error('auth');
-  if (r.status === 429) throw new Error('rate');
-  if (!r.ok){ let m = ''; try { const j = await r.json(); m = j.error || JSON.stringify(j.errors || j); } catch(e){} throw new Error('http ' + r.status + (m ? ': ' + m : '')); }
-  return r.json();
+/* ===== قراءة الإحصائيات =====
+   GitHub Actions يسحب الأرقام من GoatCounter كل ساعة ويحفظها مشفّرة في stats.enc.json
+   على نفس رابط التطبيق، واللوحة تفكّها بكلمة السر — فلا يحجبها VPN ولا حاجب متتبّعات. */
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decrypt(file, pass){
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(file.salt), iterations: 200000, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(file.iv) }, key, fromB64(file.data)))); }
+  catch(e){ throw new Error('auth'); }
 }
 async function load(){
-  const end = new Date(); const start = new Date(Date.now() - (days - 1) * 864e5);
-  const iso = d => d.toISOString().slice(0, 10);
-  const p = { start: iso(start) + 'T00:00:00Z', end: iso(end) + 'T23:59:59Z', limit: 100, group: 'day' };
-  let hits = [], more = true, guard = 0;
-  while (more && guard++ < 10){
-    const q = { ...p }; if (hits.length) q.exclude_paths = hits.map(h => h.path_id).join(',');
-    const res = await api('/stats/hits', q);
-    hits = hits.concat(res.hits || []); more = !!res.more;
+  if (!decoded){
+    let r;
+    try { r = await fetch('stats.enc.json?t=' + Date.now(), { cache: 'no-store' }); } catch(e){ throw new Error('net'); }
+    if (r.status === 404) throw new Error('nofile');
+    if (!r.ok) throw new Error('http ' + r.status);
+    const file = await r.json();
+    decoded = { ...(await decrypt(file, ls.get(TK, ''))), generatedAt: file.generatedAt };
   }
-  return { hits, start, end };
+  return { hits: (decoded.periods && decoded.periods[days]) || [], generatedAt: decoded.generatedAt };
+}
+function ago(isoStr){
+  const m = Math.max(0, Math.round((Date.now() - new Date(isoStr)) / 60000));
+  return m < 1 ? 'الآن' : m < 60 ? `منذ ${ar(m)} دقيقة` : m < 1440 ? `منذ ${ar(Math.round(m / 60))} ساعة` : `منذ ${ar(Math.round(m / 1440))} يوم`;
 }
 
 /* ===== تحويل البيانات لأرقام مفهومة ===== */
@@ -238,7 +241,7 @@ function render(){
     </div>
 
     <div class="foot">الأرقام من GoatCounter وتُحسب «زوار مختلفين» لكل حدث، لذا بعضها تقريبي.<br>
-      آخر تحديث: ${new Intl.DateTimeFormat('ar-SY-u-nu-arab', { hour: 'numeric', minute: '2-digit' }).format(new Date())} ·
+      الأرقام تتحدّث تلقائياً كل ساعة · آخر تحديث ${data.generatedAt ? ago(data.generatedAt) : '—'} ·
       <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">اللوحة الأصلية</a> ·
       <a href="./" target="_blank" rel="noopener">فتح التطبيق</a> ·
       <a href="#" id="logout">تسجيل الخروج</a></div>`;
@@ -349,19 +352,14 @@ async function sendMsg(stop){
 }
 
 function setupView(){
-  $('#title').textContent = 'اربط اللوحة بحسابك';
-  $('#subtitle').textContent = 'مرة واحدة فقط على هذا الجهاز';
-  $('#main').innerHTML = `<div class="card setup"><h2>مفتاح الإحصائيات (API)</h2>
-    <ol>
-      <li>افتح <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">${SITE}.goatcounter.com</a> وسجّل دخولك.</li>
-      <li>من القائمة العلوية اضغط على <b>اسم حسابك</b> ثم <b>API</b>.</li>
-      <li>أنشئ مفتاحاً جديداً، وفعّل فقط <b>Read statistics</b>، ثم احفظه.</li>
-      <li>انسخ المفتاح والصقه هنا.</li>
-    </ol>
-    <input id="tok" placeholder="الصق المفتاح هنا" autocomplete="off" spellcheck="false">
-    <button class="btn" id="save">ربط وعرض الإحصائيات</button>
+  $('#title').textContent = 'افتح اللوحة';
+  $('#subtitle').textContent = 'اكتب كلمة السر مرة واحدة على هذا الجهاز';
+  $('#main').innerHTML = `<div class="card setup"><h2>كلمة سر اللوحة</h2>
+    <p class="lead">هي نفس كلمة السر التي وضعتها في GitHub باسم <b>DASH_PASS</b>.</p>
+    <input id="tok" type="password" placeholder="كلمة السر" autocomplete="current-password" style="direction:rtl">
+    <button class="btn" id="save">عرض الإحصائيات</button>
     <div class="err" id="err"></div>
-    <p class="lead" style="margin-top:10px">🔒 المفتاح يُحفظ على هذا الجهاز فقط، ولا يُرسل لأي مكان غير GoatCounter.</p></div>`;
+    <p class="lead" style="margin-top:10px">🔒 الأرقام محفوظة مشفّرة، ولا يستطيع أحد قراءتها بدون كلمة السر.</p></div>`;
 }
 
 async function refresh(){
@@ -370,32 +368,33 @@ async function refresh(){
   catch(e){
     data = null;
     if (view !== 'stats') return;
-    if (e.message === 'auth'){ ls.set(TK, ''); render(); const er = $('#err'); if (er) er.textContent = 'المفتاح غير صحيح أو بلا صلاحية «Read statistics».'; }
+    if (e.message === 'auth'){ ls.set(TK, ''); decoded = null; render(); const er = $('#err'); if (er) er.textContent = 'كلمة السر غير صحيحة.'; }
     else {
       const why = e.message === 'rate' ? 'طلبات كثيرة، انتظر دقيقة ثم أعد المحاولة.'
-        : e.message === 'net' ? 'الطلب لم يصل إلى GoatCounter. إذا كان على جوالك تطبيق VPN أو حاجب إعلانات/متتبّعات (مثل Lockdown أو AdGuard)، أوقفه أو استثنِ goatcounter.com ثم أعد المحاولة. أو جرّب متصفحاً آخر أو شبكة أخرى.'
+        : e.message === 'nofile' ? 'لم تُجهَّز الأرقام بعد. تأكد من إضافة GC_TOKEN و DASH_PASS في إعدادات GitHub، ثم شغّل «تحديث إحصائيات اللوحة» من تبويب Actions مرة واحدة، وانتظر دقيقتين.'
+        : e.message === 'net' ? 'تعذّر الاتصال بالإنترنت. تأكد من الاتصال ثم أعد المحاولة.'
         : 'ردّ GoatCounter بخطأ.';
-      $('#main').innerHTML = `<div class="card setup"><h2>تعذّر جلب الإحصائيات</h2><p class="lead" style="margin-top:8px">${why}</p>
+      $('#main').innerHTML = `<div class="card setup"><h2>تعذّر عرض الإحصائيات</h2><p class="lead" style="margin-top:8px">${why}</p>
         <p class="lead" style="direction:ltr;text-align:left;font-size:11.5px;background:var(--bg);border-radius:10px;padding:8px;margin-top:8px">${esc(e.message)}</p>
         <button class="btn" id="refresh">إعادة المحاولة</button>
-        <button class="btn" id="logout2" style="background:var(--bg);color:var(--navy);border:1px solid var(--line)">إدخال مفتاح جديد</button></div>`;
+        <button class="btn" id="logout2" style="background:var(--bg);color:var(--navy);border:1px solid var(--line)">إدخال كلمة السر من جديد</button></div>`;
     }
   } finally { $('#main').classList.remove('loading'); }
 }
 
 document.addEventListener('click', e => {
   const t = e.target.closest('button,a'); if (!t) return;
-  if (t.id === 'save'){ const v = $('#tok').value.trim(); if (v.length < 20){ $('#err').textContent = 'المفتاح قصير — تأكد من نسخه كاملاً.'; return; } ls.set(TK, v); data = null; render(); refresh(); }
+  if (t.id === 'save'){ const v = $('#tok').value; if (v.length < 4){ $('#err').textContent = 'اكتب كلمة السر.'; return; } ls.set(TK, v); data = null; decoded = null; render(); refresh(); }
   else if (t.dataset.v){ view = t.dataset.v; render(); if (view === 'stats' && ls.get(TK, '') && !data) refresh(); }
   else if (t.id === 'ghsave'){ const v = $('#ghtok').value.trim(); if (v.length < 20){ $('#gherr').textContent = 'المفتاح قصير — انسخه كاملاً.'; return; } ls.set(GH.key, v); current = null; msgView(); }
   else if (t.id === 'ghout'){ e.preventDefault(); if (confirm('إزالة مفتاح GitHub من هذا الجهاز؟')){ ls.set(GH.key, ''); current = null; msgView(); } }
   else if (t.id === 'sendmsg') sendMsg(false);
   else if (t.id === 'stopmsg'){ if (confirm('إيقاف الرسالة الحالية؟')) sendMsg(true); }
-  else if (t.id === 'refresh') refresh();
-  else if (t.id === 'logout2'){ ls.set(TK, ''); data = null; render(); }
+  else if (t.id === 'refresh'){ decoded = null; refresh(); }
+  else if (t.id === 'logout2'){ ls.set(TK, ''); data = null; decoded = null; render(); }
   else if (t.dataset.d){ days = +t.dataset.d; ls.set('rfAdmin.days', days); data = null; render(); refresh(); }
   else if (t.dataset.hide){ const h = ls.get(HK, []); h.push(t.dataset.hide); ls.set(HK, h); render(); }
-  else if (t.id === 'logout'){ e.preventDefault(); if (confirm('إزالة المفتاح من هذا الجهاز؟')){ ls.set(TK, ''); data = null; render(); } }
+  else if (t.id === 'logout'){ e.preventDefault(); if (confirm('تسجيل الخروج من اللوحة على هذا الجهاز؟')){ ls.set(TK, ''); data = null; decoded = null; render(); } }
 });
 
 document.addEventListener('input', e => { if (view === 'msg' && e.target.closest('#main .card') && $('#prev')) preview(); });

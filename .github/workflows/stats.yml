@@ -1,0 +1,33 @@
+name: تحديث إحصائيات اللوحة
+on:
+  schedule:
+    - cron: '17 * * * *'   # كل ساعة
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: stats
+  cancel-in-progress: false
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: سحب الأرقام من GoatCounter وتشفيرها
+        env:
+          GC_TOKEN: ${{ secrets.GC_TOKEN }}
+          DASH_PASS: ${{ secrets.DASH_PASS }}
+        run: node scripts/fetch-stats.mjs
+      - name: حفظ الملف
+        run: |
+          if git diff --quiet -- stats.enc.json 2>/dev/null && git ls-files --error-unmatch stats.enc.json >/dev/null 2>&1; then echo "لا تغيير"; exit 0; fi
+          git config user.name "rijal-alfajr-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats.enc.json
+          git commit -m "تحديث الإحصائيات"
+          git pull --rebase origin main
+          git push
