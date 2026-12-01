@@ -213,7 +213,7 @@ function render(){
   $('#tabsw').innerHTML = `<button class="${view === 'stats' ? 'on' : ''}" data-v="stats">📊 الإحصائيات</button><button class="${view === 'msg' ? 'on' : ''}" data-v="msg">📣 الرسائل</button>`;
   if (view === 'msg'){ $('#periods').innerHTML = ''; $('#topActions').innerHTML = ''; return msgView(); }
   $('#periods').innerHTML = tok ? PERIODS.map(([d, l]) => `<button class="${d === days ? 'on' : ''}" data-d="${d}">${l}</button>`).join('') : '';
-  $('#topActions').innerHTML = tok ? `<button class="tbtn" id="refresh">↻ تحديث</button>` : '';
+  $('#topActions').innerHTML = tok ? `<button class="tbtn" id="refresh">↻ تحديث الآن</button>` : '';
   if (!tok) return setupView();
   if (!data) { $('#main').innerHTML = `<div class="card setup"><div class="empty">⏳ جاري جلب الإحصائيات…</div></div>`; return; }
   const ms = mosques();
@@ -287,7 +287,7 @@ function msgView(){
         <li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">إنشاء مفتاح GitHub</a> وأنت داخل على حسابك.</li>
         <li>سمّه «لوحة رجال الفجر»، واختر مدة صلاحية (مثلاً سنة).</li>
         <li>في <b>Repository access</b> اختر <b>Only select repositories</b> ثم <b>rijal-alfajr</b>.</li>
-        <li>في <b>Permissions</b> ← <b>Contents</b> اختر <b>Read and write</b>.</li>
+        <li>في <b>Permissions</b> ← <b>Contents</b> اختر <b>Read and write</b>، و<b>Actions</b> اختر <b>Read and write</b> (لزر «تحديث الآن» بالإحصائيات).</li>
         <li>اضغط <b>Generate token</b>، وانسخ المفتاح والصقه هنا.</li>
       </ol>
       <input id="ghtok" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
@@ -370,6 +370,26 @@ function setupView(){
     <p class="lead" style="margin-top:10px">🔒 الأرقام محفوظة مشفّرة، ولا يستطيع أحد قراءتها بدون كلمة السر.</p></div>`;
 }
 
+/* «تحديث الآن»: يشغّل سحب الأرقام فوراً من GitHub (إذا في مفتاح GitHub بتبويب الرسائل) وينتظر النسخة الجديدة */
+async function refreshNow(){
+  const gh = ls.get(GH.key, '');
+  const before = data && data.generatedAt;
+  if (!gh){ await refresh(); return; }
+  const btn = $('#refresh'); if (btn){ btn.disabled = true; btn.textContent = '⏳ جاري سحب الأرقام…'; }
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/actions/workflows/stats.yml/dispatches`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + gh, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ ref: 'main' }) });
+    if (r.status !== 204) throw new Error(r.status === 403 || r.status === 401 ? 'perm' : 'gh ' + r.status);
+    for (let i = 0; i < 14; i++){
+      await new Promise(res => setTimeout(res, 7000));
+      decoded = null; await refresh(true);
+      if (data && data.generatedAt && data.generatedAt !== before) return;
+    }
+  } catch(e){
+    await refresh();
+    if (e.message === 'perm') alert('مفتاح GitHub ما فيه صلاحية Actions: Read and write — أضفها للمفتاح لتشتغل «تحديث الآن».');
+  } finally { const b = $('#refresh'); if (b){ b.disabled = false; b.textContent = '↻ تحديث الآن'; } }
+}
 async function refresh(silent){
   if (!silent) $('#main').classList.add('loading');
   try { data = await load(); render(); }
@@ -399,7 +419,7 @@ document.addEventListener('click', e => {
   else if (t.id === 'ghout'){ e.preventDefault(); if (confirm('إزالة مفتاح GitHub من هذا الجهاز؟')){ ls.set(GH.key, ''); current = null; msgView(); } }
   else if (t.id === 'sendmsg') sendMsg(false);
   else if (t.id === 'stopmsg'){ if (confirm('إيقاف الرسالة الحالية؟')) sendMsg(true); }
-  else if (t.id === 'refresh'){ decoded = null; refresh(); }
+  else if (t.id === 'refresh'){ decoded = null; refreshNow(); }
   else if (t.id === 'logout2'){ ls.set(TK, ''); data = null; decoded = null; render(); }
   else if (t.dataset.d){ days = +t.dataset.d; ls.set('rfAdmin.days', days); data = null; render(); refresh(); }
   else if (t.dataset.hide){ const h = ls.get(HK, []); h.push(t.dataset.hide); ls.set(HK, h); render(); }
