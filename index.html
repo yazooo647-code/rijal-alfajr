@@ -1391,6 +1391,8 @@ document.addEventListener('click', async e => {
       case 'notify': openNotify(); break;
       case 'share-app': shareApp(); break;
       case 'register': registerForm(); break;
+      case 'migrate': closeModal(); migrateOut(); break;
+      case 'migrate-in': closeModal(); migrateIn(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
       case 'export-vcf': exportContacts(); break;
@@ -1595,6 +1597,7 @@ function openSettings(){
     <div class="set-group"><h4>البيانات والنسخ الاحتياطي</h4><div class="set-list">
       ${pushAvailable() ? `<button class="btn-ghost" data-act="push-on">🔔 ${pushState() === 'on' ? 'التنبيهات مفعّلة ✓' : pushState() === 'blocked' ? 'التنبيهات محظورة — فعّلها من إعدادات الجوال' : 'تفعيل التنبيهات'}</button>` : ''}
       <button class="btn-ghost" data-act="register">🤍 ${S.registered ? 'تحديث بيانات مسجدك لدينا' : 'عرّفنا بمسجدك'}</button>
+      ${IS_OLD ? '<button class="btn-gold" data-act="migrate">🚚 نقل بياناتي للرابط الجديد</button>' : '<button class="btn-ghost" data-act="migrate-in">📥 استيراد من الرابط القديم</button>'}
       <button class="btn-ghost" id="st-export">⬇️ تصدير نسخة احتياطية</button>
       <button class="btn-ghost" id="st-import">⬆️ استيراد نسخة احتياطية</button>
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
@@ -1680,6 +1683,76 @@ document.addEventListener('touchmove', e => { if (e.touches && e.touches.length 
 // النقر المزدوج للتكبير ممنوع عبر touch-action:manipulation دون تعطيل النقرات السريعة المتتالية
 document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
+
+/* ---------- نقل البيانات بين الرابط القديم والجديد ---------- */
+const NEW_HOST = 'rijal-alfajr.github.io', NEW_URL = 'https://rijal-alfajr.github.io/';
+const IS_OLD = location.host === 'yazooo647-code.github.io';
+const hasReal = () => !S.demo && S.kids.some(k => !k.demo);
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = t => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+async function packState(){
+  const raw = new TextEncoder().encode(JSON.stringify(S));
+  if (typeof CompressionStream === 'function'){
+    try { const buf = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer(); return 'z' + b64u(new Uint8Array(buf)); } catch(e){}
+  }
+  return 'j' + b64u(raw);
+}
+async function unpackState(code){
+  code = (code || '').trim().replace(/^.*#import=/, '');
+  const kind = code[0], bytes = unb64u(code.slice(1));
+  let txt;
+  if (kind === 'z') txt = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  else if (kind === 'j') txt = new TextDecoder().decode(bytes);
+  else throw new Error('رمز النقل غير صحيح');
+  const d = JSON.parse(txt);
+  if (!d || !Array.isArray(d.kids) || typeof d.att !== 'object') throw new Error('رمز النقل غير صحيح');
+  return d;
+}
+async function migrateOut(){
+  try {
+    const code = await packState();
+    try { await navigator.clipboard.writeText(code); } catch(e){}
+    track('event/migrate-out');
+    location.href = NEW_URL + '#import=' + code;
+  } catch(e){ toast('تعذّر تجهيز البيانات للنقل', 'err'); }
+}
+async function importState(d){
+  const n = d.kids.filter(k => !k.demo).length;
+  const msg = hasReal()
+    ? `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد) من الرابط القديم. سيتم استبدال البيانات الموجودة هنا بها. متابعة؟`
+    : `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد) من الرابط القديم. نستوردها الآن؟`;
+  if (!(await confirmBox(msg, 'استيراد البيانات'))) return false;
+  S = Object.assign(defaultState(), d, { imamAsked: true, migrated: todayKey() });
+  UI.draft = null; UI.kidId = null; UI.certKid = null;
+  save(); render(); track('event/migrate-in');
+  toast('تم نقل بياناتك بنجاح ✓');
+  return true;
+}
+function migrateIn(){
+  openModal(`<h3>📥 استيراد من الرابط القديم</h3>
+    <p class="nt-note">افتح التطبيق القديم، واضغط «نقل بياناتي للرابط الجديد» — بينسخ رمز النقل تلقائياً. بعدها ارجع لهون والصق الرمز.</p>
+    <div class="field"><textarea id="mg-code" rows="4" dir="ltr" placeholder="الصق رمز النقل هنا" style="width:100%;font-size:16px"></textarea></div>
+    <div class="row"><button class="btn-ghost" id="mg-paste">📋 لصق</button><button class="btn-gold" id="mg-go">استيراد</button></div>`);
+  $('#mg-paste').addEventListener('click', async () => { try { $('#mg-code').value = await navigator.clipboard.readText(); } catch(e){ toast('الصق الرمز يدوياً (ضغطة مطوّلة ← لصق)', 'err'); } });
+  $('#mg-go').addEventListener('click', async () => {
+    try { const d = await unpackState($('#mg-code').value); closeModal(); await importState(d); }
+    catch(e){ toast(e.message || 'رمز النقل غير صحيح', 'err'); }
+  });
+}
+function migrateBanner(){
+  // على الرابط القديم: إذا ما في بيانات حقيقية ننتقل مباشرة، وإذا في بيانات نعرض نقلها بضغطة
+  if (!IS_OLD) return;
+  if (!hasReal()){ location.replace(NEW_URL + location.search); return true; }
+  if (lsGet('rijalAlFajr.mgAsk', '') === todayKey()) return;
+  lsSet('rijalAlFajr.mgAsk', todayKey());
+  setTimeout(() => {
+    openModal(`<h3>✨ رابط جديد أفخم للتطبيق</h3>
+      <p>صار «رجال الفجر» على الرابط الرسمي الجديد:<br><b dir="ltr" style="display:inline-block">rijal-alfajr.github.io</b></p>
+      <p class="nt-note">انقل بيانات مسجدك وأولادك وحضورهم وشهاداتهم بضغطة وحدة، بدون ما يضيع شي. وبعدها افتح التطبيق من الرابط الجديد دائماً.</p>
+      <div class="row"><button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" data-act="migrate">🚚 نقل بياناتي</button></div>`);
+  }, 1200);
+}
+
 (function init(){
   S = load();
   let firstRun = false;
@@ -1691,8 +1764,15 @@ document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, 
   }
   // تحديث اسم المسجد الافتراضي القديم
   if (S.mosque === 'مسجد الإخلاص'){ S.mosque = 'مسجد ببيلا الكبير'; save(); }
+  if (migrateBanner() === true) return;
+  // وصول بيانات منقولة من الرابط القديم
+  if (location.hash.startsWith('#import=')){
+    const code = location.hash; history.replaceState(null, '', location.pathname + location.search);
+    S.imamAsked = true; firstRun = false;
+    setTimeout(async () => { try { await importState(await unpackState(code)); } catch(e){ toast(e.message || 'تعذّر نقل البيانات', 'err'); } }, 700);
+  }
   setTimeout(trackLaunch, 1500);
-  setTimeout(checkAnnounce, 2500);
+  if (!IS_OLD) setTimeout(checkAnnounce, 2500);
   initPush();
   // فتح نافذة «عرّفنا بمسجدك» مباشرة عند الضغط على إشعار يحمل ?register=1
   try { const q = new URLSearchParams(location.search); if (q.get('register') === '1'){ history.replaceState(null, '', location.pathname); setTimeout(registerForm, 900); } } catch(e){}
