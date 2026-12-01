@@ -1,6 +1,6 @@
 {
   "id": "2026-12-01-fajr-register-all",
-  "active": true,
+  "active": false,
   "cta": "register",
   "from": "2026-12-01T05:00",
   "until": "2026-12-31",
