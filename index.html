@@ -282,6 +282,11 @@ input{font-family:inherit}
 .bc-btns button{font-size:12.5px;padding:11px 6px}
 .steps{list-style:arabic-indic;margin:12px 20px 0 0;font-size:13.5px;font-weight:600;line-height:1.9;color:var(--navy)}
 .steps li{margin-bottom:6px}
+.trust{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--ink);background:var(--teal-bg);border:1px solid rgba(20,184,166,.35);border-radius:var(--r-sm);padding:10px 12px;margin:10px 0 4px}
+.trust .tl{font-size:22px;flex:none}
+.trust b{display:block;font-size:13.5px;font-weight:800;line-height:1.5}
+.trust span{display:block;font-size:12px;color:var(--muted);font-weight:700;line-height:1.5}
+.trust .ta{margin-inline-start:auto;color:#0F8F80;font-weight:900;font-size:16px;flex:none}
 .nt-note{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted);line-height:1.8;background:var(--bg);border-radius:12px;padding:10px 12px}
 .day-list{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:55vh;overflow:auto}
 .day-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:13px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px;text-align:right;width:100%}
@@ -1043,6 +1048,8 @@ async function shareApp(){
    تعمل فقط بعد وضع معرّف التطبيق ONESIGNAL_APP_ID، وعلى رابط https.
    على الآيفون: يجب تثبيت التطبيق على الشاشة الرئيسية وفتحه من الأيقونة. */
 const ONESIGNAL_APP_ID = '';
+const PRIVACY_URL = 'https://rijal-alfajr.github.io/privacy/';
+const TRUST_HTML = `<a class="trust" href="${PRIVACY_URL}" target="_blank" rel="noopener" data-trust="1"><span class="tl">🔒</span><span><b>بيانات أولادك على جوالك فقط</b><span>لا خادم، لا حسابات، ولا أحد يملك نسخة منها — ولا حتى نحن</span></span><span class="ta">‹</span></a>`;
 const PUSH_SCOPE = new URL('push/onesignal/', location.href).pathname;
 let pushReady = false;
 function pushAvailable(){ return !!ONESIGNAL_APP_ID && /^https:$/.test(location.protocol) && 'Notification' in window && 'serviceWorker' in navigator; }
@@ -1562,7 +1569,7 @@ function celebrate(ids){
 /** نافذة اسم الإمام — يضيفه الشيخ بنفسه ويظهر في خانة التوقيع على كل الشهادات */
 function imamForm(first = false){
   openModal(`<h3>${first ? 'أهلاً بك في رجال الفجر 🌅' : 'اسم إمام المسجد'}</h3>
-    ${first ? `<p class="msg">تطبيق لتشجيع الأولاد على صلاة الفجر في المسجد. اكتب اسم مسجدك واسمك ليظهرا على شهادات التكريم.</p>` : ''}
+    ${first ? `<p class="msg">تطبيق لتشجيع الأولاد على صلاة الفجر في المسجد. اكتب اسم مسجدك واسمك ليظهرا على شهادات التكريم.</p>${TRUST_HTML}` : ''}
     <form id="imam-form" autocomplete="off">
       ${first ? `<div class="field"><label for="mq-name">اسم المسجد</label><input type="text" id="mq-name" maxlength="50" placeholder="مثال: مسجد النور" value="${esc(S.mosque)}"></div>` : ''}
       <div class="field"><label for="imam-name">اسم الإمام</label>
@@ -1579,6 +1586,7 @@ function imamForm(first = false){
 }
 function openSettings(){
   openModal(`<h3>الإعدادات</h3>
+    ${TRUST_HTML}
     <div class="field"><label for="st-mosque">اسم المسجد</label><input type="text" id="st-mosque" maxlength="50" value="${esc(MQ())}"></div>
     <div class="field"><label for="st-imam">اسم الإمام (يظهر على الشهادة)</label><input type="text" id="st-imam" maxlength="50" placeholder="مثال: الشيخ أحمد" value="${esc(S.imam)}"></div>
     <div class="field"><label>طريقة احتساب الأربعينية</label>
@@ -1606,7 +1614,7 @@ function openSettings(){
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
       <button class="btn-ghost" style="color:#B42318" id="st-reset">🗑️ حذف كل البيانات</button>
     </div><input type="file" id="st-file" accept="application/json,.json" hidden></div>
-    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور وعدد الشهادات) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل أبداً، ولا يُرسل اسم المسجد إلا إذا اخترت «عرّفنا بمسجدك» أو فعّلت التنبيهات (عبر خدمة OneSignal).</div>
+    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور وعدد الشهادات) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل أبداً، ولا يُرسل اسم المسجد إلا إذا اخترت «عرّفنا بمسجدك» أو فعّلت التنبيهات (عبر خدمة OneSignal). <a href="${PRIVACY_URL}" target="_blank" rel="noopener">سياسة الخصوصية كاملة</a></div>
     <div class="ver">رجال الفجر · الإصدار ${ar(APP_VERSION)} · البيانات محفوظة على هذا الجهاز فقط<br>صدقة جارية · من تطوير شركة MZ GOLDEN<br>«الدالّ على الخير كفاعله»</div>`);
   let mode = S.mode;
   $('#st-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#st-mode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1756,6 +1764,7 @@ function migrateBanner(){
   }, 1200);
 }
 
+document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) track('event/privacy-open'); });
 (function init(){
   S = load();
   let firstRun = false;
