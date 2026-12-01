@@ -420,6 +420,49 @@ input{font-family:inherit}
 .cert .serial{font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;color:var(--soft);margin-top:4px;letter-spacing:.5px}
 .cert-theme{margin:14px 14px 0}
 
+.kno{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;margin-inline-end:7px;border-radius:8px;background:var(--gold-bg);color:#6d5410;font-size:12px;font-weight:900;vertical-align:1px}
+.qbox{margin:0 16px 10px}
+.qbox input{width:100%;padding:12px 14px;border-radius:14px;border:1.5px solid rgba(201,162,39,.55);background:#fff;font-family:inherit;font-size:16px;font-weight:700;color:var(--navy);outline:none;-webkit-appearance:none;appearance:none}
+.qbox input:focus{border-color:var(--teal)}
+.qbox small{display:block;min-height:16px;margin-top:5px;font-size:12px;font-weight:800;color:#0F8F80}
+.gchips{display:flex;gap:7px;overflow-x:auto;padding:2px 16px 12px;scrollbar-width:none}
+.kids .gchips{padding:2px 0 4px}
+.gchips::-webkit-scrollbar{display:none}
+.gchip{flex:none;font-size:12.5px;font-weight:800;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--navy);white-space:nowrap}
+.gchip small{font-size:11px;color:var(--muted);font-weight:800}
+.gchip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.gchip.on small{color:var(--gold-l)}
+.gchip.ghost{background:transparent;border-style:dashed;color:var(--muted)}
+.daycount{margin:12px 16px 0;padding:10px 14px;border-radius:var(--r-sm);background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:12px;font-size:13px;font-weight:800;color:var(--muted)}
+.daycount b{color:var(--navy);font-size:15px}
+.daycount i{flex:1;height:6px;border-radius:6px;background:var(--bg);overflow:hidden}
+.daycount em{display:block;height:100%;border-radius:6px;background:var(--gold-grad)}
+.ktools{display:flex;gap:8px;flex-wrap:wrap}
+.kcard.picked{border-color:var(--teal);background:var(--teal-bg)}
+.kcard .pick{width:26px;height:26px;flex:none;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;color:transparent;background:#fff}
+.kcard .pick svg{width:16px;height:16px}
+.kcard.picked .pick{background:var(--teal);border-color:var(--teal);color:#fff}
+.selbar{display:flex;gap:8px}
+.selbar .btn-ghost{flex:none;width:auto;padding:12px 12px;font-size:13px}
+.selbar .btn-gold{flex:1;padding:13px 10px;font-size:14.5px}
+.btn-gold:disabled{opacity:.5}
+.grp-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.grp-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line);border-radius:13px}
+.grp-item div{flex:1;min-width:0}.grp-item b{display:block;font-size:14.5px}.grp-item small{font-size:12px;color:var(--muted);font-weight:700}
+.field select{width:100%;padding:13px 14px;border-radius:13px;border:1.5px solid var(--line);font-family:inherit;font-size:16px;font-weight:700;color:var(--navy);background:var(--bg);outline:none;-webkit-appearance:none;appearance:none}
+.icols{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:32vh;overflow:auto}
+.icol{position:relative;text-align:right;padding:10px 12px;border-radius:13px;border:1.5px solid var(--line);background:#fff;min-width:0}
+.icol b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icol small{display:block;font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icol.on{border-color:var(--gold);background:var(--gold-bg)}
+.icol em{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13px;color:#2a1f02;background:var(--gold-grad)}
+.icheck{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px;font-weight:800}
+.icheck input{width:20px;height:20px;accent-color:var(--teal)}
+.ipreview{margin-top:12px;padding:12px 14px;border-radius:13px;background:var(--bg);font-size:14.5px;font-weight:800;line-height:1.9}
+.ipreview small{display:block;font-size:12px;color:var(--muted)}
+.kmeta{font-size:13px;font-weight:800;color:var(--muted);margin:2px 0 6px}
+#toast.act{pointer-events:auto;padding:8px 8px 8px 14px}
+#toast.act button{flex:none;padding:7px 12px;border-radius:10px;background:var(--gold-grad);color:#2a1f02;font-weight:900;font-size:13px}
 #print-area{display:none}
 @media print{
   @page{size:A4 portrait;margin:0}
@@ -427,6 +470,7 @@ input{font-family:inherit}
   body > *:not(#print-area){display:none!important}
   #print-area{display:block!important}
   #print-area .cert{width:210mm;height:296.6mm;transform:none!important;page-break-after:avoid;break-inside:avoid}
+  #print-area .cert + .cert{break-before:page;page-break-before:always}
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
 @media (min-width:520px){ #app{border-radius:0} }
@@ -450,7 +494,7 @@ input{font-family:inherit}
 
 const LS_KEY = 'rijalAlFajr.v1';   // مفتاح التخزين
 const GOAL = 40;                   // هدف الأربعينية
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 
 /* ---------- أدوات مساعدة ---------- */
 /* ---------- إحصائيات استخدام مجهولة الهوية (GoatCounter) ----------
@@ -638,7 +682,7 @@ function nDays(n){ return n === 2 ? 'يومان' : (n === 1 ? 'يوم واحد' 
 
 /* ---------- الحالة والتخزين ---------- */
 function defaultState(){
-  return { v:1, mosque:'', imam:'', certTheme:'night', startDate:'', cc:'963', msgTpl:'', sent:{}, mode:'total', kids:[], att:{}, badges:{}, certs:{}, certSeq:0, demo:false, demoDays:[] };
+  return { v:1, mosque:'', imam:'', certTheme:'night', startDate:'', cc:'963', msgTpl:'', sent:{}, mode:'total', schema:2, groups:[], kids:[], att:{}, badges:{}, certs:{}, certSeq:0, demo:false, demoDays:[] };
 }
 let storageOK = true;
 function load(){
@@ -647,7 +691,7 @@ function load(){
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.kids) || typeof s.att !== 'object') throw new Error('بيانات تالفة');
-    return Object.assign(defaultState(), s);
+    return upgradeState(Object.assign(defaultState(), { schema: 1 }, s), raw);
   } catch(e){
     console.error('خطأ في قراءة البيانات:', e);
     if (e && e.name === 'SecurityError') storageOK = false;
@@ -938,20 +982,24 @@ function ensureDraft(){
 function vAttendance(){
   ensureDraft();
   const d = UI.viewDate, isToday = d === todayKey();
-  const rows = S.kids.map(k => kidRow(k)).join('');
+  const sk = scopeKids();
+  const rows = sk.map(k => kidRow(k)).join('');
   return header({ title: isToday ? 'حضور اليوم' : 'تعديل حضور سابق', sub: (hijri(d) || greg(d)) + ' — صلاة الفجر', sub2: hijri(d) ? greg(d, true) : '', dateNav: true }) + `
   <section class="stats">
     <div class="stat st-p"><b id="c-p">٠</b><span>حاضر</span></div>
     <div class="stat st-a"><b id="c-a">٠</b><span>غائب</span></div>
     <div class="stat st-t"><b id="c-t">٠</b><span>المجموع</span></div>
   </section>
+  ${dayCounter()}
   ${campaignBanner()}
   ${pushBanner()}
   ${S.demo ? `<div class="demo-banner"><span>✨ تشاهد بيانات تجريبية للتعرّف على التطبيق</span><button data-act="clear-demo">مسح البيانات التجريبية</button></div>` : ''}
   <div class="sec-head"><h2>الأولاد</h2><div class="sec-actions">
-    ${S.kids.length ? `<button class="chip-btn" data-act="all">تحديد الكل</button>` : ''}
+    ${sk.length ? `<button class="chip-btn" data-act="all">الكل حاضر</button>` : ''}
     <button class="chip-btn gold" data-act="add-kid">+ ولد جديد</button></div></div>
-  <div class="kids">${rows || emptyKids()}</div>
+  ${groupChips()}
+  ${S.kids.length > 3 ? searchBox() : ''}
+  <div class="kids">${rows || (S.kids.length ? '<div class="empty" style="margin:0"><h3>لا يوجد أولاد في هذه المجموعة</h3><p>انقل الأولاد إليها من لوحة الأبطال ← «تحديد متعدد».</p></div>' : emptyKids())}</div>
   ${S.kids.length ? `<div class="savebar" id="savebar"></div>` : ''}`;
 }
 function kidRow(k){
@@ -964,7 +1012,7 @@ function kidRow(k){
   const off = saved && !on ? `<span class="tag off">غائب</span>` : '';
   return `<div class="kid-row ${on ? 'on' : ''}" data-act="toggle" data-id="${k.id}" role="button" aria-pressed="${on}">
     <div class="avatar">${initial(k.name)}</div>
-    <div class="kid-info"><div class="nm">${esc(k.name)}</div><div class="mt">${meta}${extra}${off}</div></div>
+    <div class="kid-info"><div class="nm"><span class="kno">${ar(k.no || '')}</span>${esc(k.name)}</div><div class="mt">${meta}${extra}${off}</div></div>
     <span class="check">${IC.check}</span>
     <button class="go" data-act="open-kid" data-id="${k.id}" aria-label="صفحة الولد">${IC.chev}</button>
   </div>`;
@@ -1181,10 +1229,12 @@ function emptyKids(){
 }
 /** تحديث العدّادات وزر الحفظ بدون إعادة رسم كامل (أسرع عند التعليم) */
 function updateAttUI(){
-  const total = S.kids.length;
+  const sk = scopeKids();
+  const total = sk.length;
   const pres = S.kids.filter(k => UI.draft.has(k.id)).length;
+  const sp = sk.filter(k => UI.draft.has(k.id)).length;
   const set = (id, v) => { const el = $('#' + id); if (el) el.textContent = ar(v); };
-  set('c-p', pres); set('c-a', total - pres); set('c-t', total);
+  set('c-p', sp); set('c-a', total - sp); set('c-t', total);
   const bar = $('#savebar'); if (!bar) return;
   const saved = !!S.att[UI.viewDate];
   if (saved && !UI.dirty){
@@ -1202,19 +1252,25 @@ function updateAttUI(){
 
 /* ---- ٢) الأولاد / لوحة الأبطال ---- */
 function vKids(){
-  const list = S.kids.map(k => ({ k, p: progressOf(k) }))
+  const sel = UI.sel;
+  const list = scopeKids().map(k => ({ k, p: progressOf(k) }))
     .sort((a, b) => (b.p.earned - a.p.earned) || (b.p.value - a.p.value) || (b.p.total - a.p.total));
   const cards = list.map(({ k, p }, i) => `
-    <div class="kcard ${p.earned ? 'earned' : ''}" data-act="open-kid" data-id="${k.id}">
-      <span class="rank ${i < 3 ? 'r' + (i + 1) : ''}">${ar(i + 1)}</span>
+    <div class="kcard ${p.earned ? 'earned' : ''} ${sel && sel.has(k.id) ? 'picked' : ''}" data-act="${sel ? 'sel' : 'open-kid'}" data-id="${k.id}">
+      ${sel ? `<span class="pick">${IC.check}</span>` : `<span class="rank ${i < 3 ? 'r' + (i + 1) : ''}">${ar(i + 1)}</span>`}
       <div class="avatar">${initial(k.name)}</div>
-      <div class="kid-info"><div class="nm">${esc(k.name)}</div>
+      <div class="kid-info"><div class="nm"><span class="kno">${ar(k.no || '')}</span>${esc(k.name)}</div>
         <div class="mt">${p.streak ? `<span class="tag fire">🔥 ${ar(p.streak)}</span>` : ''}<span class="tag">🌅 ${ar(p.total)} فجر</span>${p.earned ? '<span class="tag gold">🏆 شهادة</span>' : `<span class="tag gold">باقي ${ar(p.remaining)}</span>`}</div></div>
       <div class="ring">${ring(p.pct, p.earned)}<b>${p.earned ? '🏆' : ar(p.value)}</b></div>
     </div>`).join('');
   return header({ title: 'لوحة الأبطال', sub: `${ar(S.kids.length)} ${S.kids.length > 2 && S.kids.length < 11 ? 'أولاد' : 'ولد'} مسجّل · الترتيب حسب التقدّم نحو الأربعين` }) + `
-    <div class="kids" style="margin-top:-30px;position:relative;z-index:2">${cards || emptyKids()}
-    ${cards ? `<button class="add-card" data-act="add-kid">${IC.plus} إضافة ولد جديد</button>` : ''}</div>`;
+    <div class="kids" style="margin-top:-30px;position:relative;z-index:2">
+    ${S.kids.length && !sel ? `<div class="ktools"><button class="chip-btn" data-act="imp">📥 استيراد من Excel</button><button class="chip-btn" data-act="sel-on">☑︎ تحديد متعدد</button>${S.groups.length ? '' : '<button class="chip-btn" data-act="groups">🗂️ المجموعات</button>'}</div>` : ''}
+    ${groupChips()}
+    ${cards || (S.kids.length ? '<div class="empty" style="margin:0"><h3>لا يوجد أولاد في هذه المجموعة</h3></div>' : emptyKids())}
+    ${cards && !sel ? `<button class="add-card" data-act="add-kid">${IC.plus} إضافة ولد جديد</button>` : ''}
+    ${!S.kids.length ? `<button class="btn-ghost" style="width:100%" data-act="imp">📥 استيراد الأسماء من Excel</button>` : ''}</div>
+    ${sel ? `<div style="height:84px"></div><div class="savebar"><div class="selbar"><button class="btn-ghost" data-act="sel-off">إلغاء</button><button class="btn-ghost" data-act="sel-all">تحديد الكل (${ar(scopeKids().length)})</button><button class="btn-gold" data-act="sel-move" ${sel.size ? '' : 'disabled'}>نقل إلى مجموعة (${ar(sel.size)})</button></div></div>` : ''}`;
 }
 
 /* ---- صفحة الولد ---- */
@@ -1246,6 +1302,7 @@ function vKid(id){
   <section class="hero">
     <div class="avatar">${initial(k.name)}</div>
     <h2>${esc(k.name)}</h2>
+    <div class="kmeta">رقم <b>${ar(k.no || '')}</b>${S.groups.length ? ` · ${esc(grpName(k.group))}` : ''}</div>
     <div class="big-num">${ar(big)}</div>
     <div class="big-of">${p.earned && S.mode === 'total' ? 'يوم فجر في المسجد' : 'من ' + ar(GOAL) + ' يوم فجر' + (S.mode === 'streak' ? ' متتالي' : '')} 🌅</div>
     <div class="bar ${p.earned ? 'done' : ''}"><i style="width:${p.pct}%"></i></div>
@@ -1283,7 +1340,7 @@ function vCerts(){
       <div><b>${esc(k.name)}</b><small>شهادة رقم <bdi>${ar(String(S.certs[k.id].no).padStart(3, '0'))}</bdi> — <bdi>${esc(hijri(S.certs[k.id].date) || greg(S.certs[k.id].date))}</bdi></small></div>
       <span class="go">${IC.chev}</span></div>`).join('');
   return header({ title: 'الشهادات', sub: earned.length ? `${ar(earned.length)} ${earned.length > 2 && earned.length < 11 ? 'شهادات' : 'شهادة'} تكريم صادرة` : 'تصدر الشهادة تلقائياً عند إتمام ٤٠ يوماً' }) + `
-    <div class="kids" style="margin-top:-30px;position:relative;z-index:2">${list || `<div class="empty" style="margin:0">${sealSVG('e-ico', 'ec')}<h3>لم تصدر شهادات بعد</h3><p>عندما يُتمّ أي ولد الأربعين يوماً تُفتح شهادته تلقائياً، وتجدها محفوظة هنا دائماً.</p></div>`}</div>
+    <div class="kids" style="margin-top:-30px;position:relative;z-index:2">${earned.length > 1 ? `<button class="btn-navy" style="width:100%" data-act="print-all">${IC.print} طباعة كل الشهادات (${ar(earned.length)}) في ملف واحد</button>` : ''}${list || `<div class="empty" style="margin:0">${sealSVG('e-ico', 'ec')}<h3>لم تصدر شهادات بعد</h3><p>عندما يُتمّ أي ولد الأربعين يوماً تُفتح شهادته تلقائياً، وتجدها محفوظة هنا دائماً.</p></div>`}</div>
     ${near.length ? `<div class="sec-head"><h2>الأقرب للشهادة</h2></div><div class="kids">${near.map(({ k, p }) => `
       <div class="kcard" data-act="open-kid" data-id="${k.id}"><div class="avatar">${initial(k.name)}</div>
       <div class="kid-info"><div class="nm">${esc(k.name)}</div><div class="mt"><span class="tag gold">باقي ${nDays(p.remaining)}</span></div></div>
@@ -1350,6 +1407,7 @@ function renderTabs(){
 }
 function render(){
   try {
+    normKids();
     let html;
     if (UI.tab === 'att') html = vAttendance();
     else if (UI.tab === 'kids') html = UI.kidId ? vKid(UI.kidId) : vKids();
@@ -1397,10 +1455,27 @@ document.addEventListener('click', async e => {
         updateAttUI(); break;
       }
       case 'all': {
-        const allOn = S.kids.every(k => UI.draft.has(k.id));
-        S.kids.forEach(k => allOn ? UI.draft.delete(k.id) : UI.draft.add(k.id));
-        UI.dirty = true; render(); break;
+        snapUndo();
+        const sc = scopeKids(), allOn = sc.every(k => UI.draft.has(k.id));
+        sc.forEach(k => allOn ? UI.draft.delete(k.id) : UI.draft.add(k.id));
+        UI.dirty = true; render(); toastUndo(allOn ? `أُلغي تحديد ${ar(sc.length)}` : `تم تحديد ${ar(sc.length)} حاضرين`); break;
       }
+      case 'undo': doUndo(); break;
+      case 'grp': UI.grp = el.dataset.g === 'all' ? 'all' : el.dataset.g; if (UI.sel) UI.sel = new Set(); render(); break;
+      case 'groups': groupsForm(); break;
+      case 'grp-ren': groupRename(el.dataset.g); break;
+      case 'grp-del': groupDelete(el.dataset.g); break;
+      case 'sel-on': UI.sel = new Set(); render(); break;
+      case 'sel-off': UI.sel = null; render(); break;
+      case 'sel': { if (!UI.sel) break; UI.sel.has(id) ? UI.sel.delete(id) : UI.sel.add(id); if (navigator.vibrate) navigator.vibrate(8); render(); break; }
+      case 'sel-all': { if (!UI.sel) break; const sc = scopeKids(); const all = sc.every(k => UI.sel.has(k.id)); sc.forEach(k => all ? UI.sel.delete(k.id) : UI.sel.add(k.id)); render(); break; }
+      case 'sel-move': moveForm(); break;
+      case 'move-to': doMove(el.dataset.g); break;
+      case 'imp': importForm(); break;
+      case 'imp-col': importCol(+el.dataset.c); break;
+      case 'imp-again': UI.imp = null; importForm(); break;
+      case 'imp-add': importAdd(); break;
+      case 'print-all': printAll(); break;
       case 'save-att': saveAttendance(); break;
       case 'notify': openNotify(); break;
       case 'share-app': shareApp(); break;
@@ -1425,7 +1500,7 @@ document.addEventListener('click', async e => {
         UI.viewDate = nd; UI.draft = null; render(); break;
       }
       case 'tab': {
-        UI.tab = el.dataset.tab; UI.kidId = null; UI.certKid = null; render(); window.scrollTo({ top: 0 }); break;
+        UI.tab = el.dataset.tab; UI.kidId = null; UI.certKid = null; UI.sel = null; render(); window.scrollTo({ top: 0 }); break;
       }
       case 'open-kid': e.stopPropagation(); go({ tab: 'kids', kidId: id, certKid: null }); break;
       case 'open-cert': go({ tab: 'certs', certKid: id, kidId: null }); break;
@@ -1495,6 +1570,7 @@ function kidForm(kid){
       <div class="field"><label for="kid-phone">رقم ولي الأمر (واتساب) — اختياري</label>
         <input type="tel" id="kid-phone" inputmode="tel" maxlength="20" placeholder="09xxxxxxxx" value="${edit ? esc(kid.phone || '') : ''}">
         <div class="hint">لإرسال بشارة للأهل عند حضور ابنهم صلاة الفجر.</div><div class="err-msg" id="kid-err"></div></div>
+      ${S.groups.length ? `<div class="field"><label for="kid-grp">المجموعة</label><select id="kid-grp"><option value="">بدون مجموعة</option>${S.groups.map(g => `<option value="${g.id}" ${(edit ? kid.group : (curGrp() !== 'all' ? curGrp() : '')) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>` : ''}
       <div class="row"><button type="button" class="btn-ghost" data-act="modal-close">إلغاء</button><button type="submit" class="btn-gold">${edit ? 'حفظ' : 'إضافة'}</button></div>
     </form>`);
   const inp = $('#kid-name'); setTimeout(() => inp.focus(), 80);
@@ -1503,15 +1579,16 @@ function kidForm(kid){
     const name = inp.value.replace(/\s+/g, ' ').trim();
     const err = $('#kid-err');
     if (name.length < 2){ err.textContent = 'اكتب اسماً صحيحاً (حرفان على الأقل).'; return; }
-    if (S.kids.some(k => k.name === name && (!edit || k.id !== kid.id))){ err.textContent = 'هذا الاسم موجود مسبقاً — أضف اسم الأب للتمييز.'; return; }
+    if (S.kids.some(k => normAr(k.name) === normAr(name) && (!edit || k.id !== kid.id))){ err.textContent = 'هذا الاسم موجود مسبقاً — أضف اسم الأب للتمييز.'; return; }
     const phRaw = $('#kid-phone').value.trim();
     if (phRaw && !phoneOK(normPhone(phRaw))){ err.textContent = 'رقم الهاتف غير صحيح — اكتبه مثل 0933123456'; return; }
     const phone = phRaw ? normPhone(phRaw) : '';
-    if (edit){ kid.name = name; kid.phone = phone; }
+    const gs = $('#kid-grp'), group = gs ? gs.value : (edit ? kid.group : '');
+    if (edit){ kid.name = name; kid.phone = phone; kid.group = group; }
     else {
       let joined = UI.viewDate < todayKey() ? UI.viewDate : todayKey();
       if (S.startDate && S.startDate < joined) joined = S.startDate;
-      S.kids.push({ id: uid(), name, phone, joined });
+      S.kids.push({ id: uid(), name, phone, joined, no: nextNo(), group: gs ? group : (curGrp() !== 'all' ? curGrp() : '') });
       track('event/kid-added', 'إضافة ولد');
     }
     if (save()){ closeModal(); render(); toast(edit ? 'تم حفظ التعديلات' : `أهلاً بالبطل ${name} 🌅`); }
@@ -1657,7 +1734,7 @@ function openSettings(){
         const data = JSON.parse(r.result);
         if (!data || !Array.isArray(data.kids) || typeof data.att !== 'object') throw new Error('الملف ليس نسخة احتياطية صحيحة');
         if (!(await confirmBox(`سيتم استبدال البيانات الحالية بالنسخة (${ar(data.kids.length)} ولد). متابعة؟`, 'استيراد'))) return;
-        S = Object.assign(defaultState(), data);
+        S = upgradeState(Object.assign(defaultState(), data));
         UI.draft = null; UI.kidId = null; UI.certKid = null;
         save(); render(); toast('تم استيراد البيانات بنجاح');
       } catch(e){ toast('خطأ: ' + e.message, 'err'); }
@@ -1737,7 +1814,7 @@ async function importState(d){
     ? `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد) من الرابط القديم. سيتم استبدال البيانات الموجودة هنا بها. متابعة؟`
     : `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد) من الرابط القديم. نستوردها الآن؟`;
   if (!(await confirmBox(msg, 'استيراد البيانات'))) return false;
-  S = Object.assign(defaultState(), d, { imamAsked: true, migrated: todayKey() });
+  S = upgradeState(Object.assign(defaultState(), d, { imamAsked: true, migrated: todayKey() }));
   UI.draft = null; UI.kidId = null; UI.certKid = null;
   save(); render(); track('event/migrate-in');
   toast('تم نقل بياناتك بنجاح ✓');
@@ -1768,6 +1845,359 @@ function migrateBanner(){
   }, 1200);
 }
 
+/* =========================================================
+   الإصدار ١.٩ — الترقيم، البحث، التراجع، عدّاد الأيام، المجموعات،
+   الاستيراد من Excel، طباعة كل الشهادات. كلها إضافات لا تغيّر البيانات القديمة.
+   ========================================================= */
+const SCHEMA = 2;
+/** ترقية البيانات القديمة (إضافة فقط) مع حفظ نسخة احتياطية على الجهاز قبل أول ترقية */
+function upgradeState(s, raw){
+  if (!s) return s;
+  if ((s.schema || 1) < SCHEMA){
+    try { if (raw && s.kids && s.kids.length && !localStorage.getItem(LS_KEY + '.bak-v1')) localStorage.setItem(LS_KEY + '.bak-v1', raw); } catch(e){}
+    s.schema = SCHEMA;
+  }
+  if (!Array.isArray(s.groups)) s.groups = [];
+  normKids(s);
+  return s;
+}
+/** رقم ثابت لكل ولد + مجموعة (فارغة = بدون مجموعة) */
+function normKids(s = S){
+  if (!s) return;
+  if (!Array.isArray(s.groups)) s.groups = [];
+  let n = 0; for (const k of s.kids) if (k.no > n) n = k.no;
+  for (const k of s.kids){
+    if (!k.no) k.no = ++n;
+    if (typeof k.group !== 'string') k.group = '';
+    if (k.group && !s.groups.some(g => g.id === k.group)) k.group = '';
+  }
+}
+const nextNo = () => S.kids.reduce((m, k) => Math.max(m, k.no || 0), 0) + 1;
+/** توحيد الكتابة العربية للبحث ومنع التكرار */
+function normAr(t){
+  return latinDigits(String(t || '')).replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/* ---------- المجموعات ---------- */
+const grpName = id => { const g = S.groups.find(x => x.id === id); return g ? g.name : 'بدون مجموعة'; };
+const curGrp = () => (UI.grp === undefined || UI.grp === null) ? 'all' : UI.grp;
+function inScope(k){ const g = curGrp(); return g === 'all' || (k.group || '') === g; }
+const scopeKids = () => S.kids.filter(inScope);
+function groupChips(){
+  if (!S.groups.length) return '';
+  const g = curGrp();
+  if (g !== 'all' && g !== '' && !S.groups.some(x => x.id === g)) UI.grp = 'all';
+  const cnt = id => S.kids.filter(k => (k.group || '') === id).length;
+  const chip = (id, label, n) => `<button class="gchip ${curGrp() === id ? 'on' : ''}" data-act="grp" data-g="${id}">${esc(label)} <small>${ar(n)}</small></button>`;
+  const none = cnt('');
+  return `<div class="gchips">${chip('all', 'الكل', S.kids.length)}${S.groups.map(x => chip(x.id, x.name, cnt(x.id))).join('')}${none ? chip('', 'بدون مجموعة', none) : ''}<button class="gchip ghost" data-act="groups">⚙︎ المجموعات</button></div>`;
+}
+function addGroup(name){
+  name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (name.length < 2){ toast('اكتب اسم المجموعة (حرفان على الأقل)', 'err'); return null; }
+  let g = S.groups.find(x => normAr(x.name) === normAr(name));
+  if (!g){
+    if (S.groups.length >= 30){ toast('الحد الأقصى ٣٠ مجموعة', 'err'); return null; }
+    g = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name };
+    S.groups.push(g);
+  }
+  return g;
+}
+function groupsForm(){
+  const list = S.groups.map(g => `<div class="grp-item"><div><b>${esc(g.name)}</b><small>${ar(S.kids.filter(k => k.group === g.id).length)} ولد</small></div>
+    <button class="chip-btn" data-act="grp-ren" data-g="${g.id}">تعديل</button><button class="chip-btn" data-act="grp-del" data-g="${g.id}">حذف</button></div>`).join('');
+  openModal(`<h3>المجموعات</h3>
+    <p class="msg">قسّم الأولاد إلى مجموعات (مثل الأشبال والفتيان) لتسهيل التفقّد. الحضور والأوسمة والشهادات لا تتأثر.</p>
+    <div class="grp-list">${list || '<p class="nt-note" style="margin:0">لا توجد مجموعات بعد.</p>'}</div>
+    <div class="field" style="margin-top:14px"><label for="ng2">مجموعة جديدة</label><input type="text" id="ng2" maxlength="30" placeholder="مثال: الأشبال"></div>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إغلاق</button><button class="btn-gold" id="ng2-ok">إضافة</button></div>
+    <p class="nt-note">لنقل الأولاد إلى مجموعة: لوحة الأبطال ← «تحديد متعدد».</p>`);
+  $('#ng2-ok').addEventListener('click', () => {
+    const g = addGroup($('#ng2').value);
+    if (g && save()){ render(); groupsForm(); toast('المجموعة «' + g.name + '» جاهزة'); track('event/group-add', 'إضافة مجموعة'); }
+  });
+}
+function groupRename(gid){
+  const g = S.groups.find(x => x.id === gid); if (!g) return;
+  openModal(`<h3>تعديل اسم المجموعة</h3><div class="field"><label for="gr">الاسم</label><input type="text" id="gr" maxlength="30" value="${esc(g.name)}"></div>
+    <div class="row"><button class="btn-ghost" data-act="groups">رجوع</button><button class="btn-gold" id="gr-ok">حفظ</button></div>`);
+  $('#gr-ok').addEventListener('click', () => {
+    const n = $('#gr').value.replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (n.length < 2) return toast('اكتب اسماً صحيحاً', 'err');
+    if (S.groups.some(x => x.id !== gid && normAr(x.name) === normAr(n))) return toast('يوجد مجموعة بهذا الاسم', 'err');
+    g.name = n; if (save()){ render(); groupsForm(); }
+  });
+}
+async function groupDelete(gid){
+  const g = S.groups.find(x => x.id === gid); if (!g) return;
+  const n = S.kids.filter(k => k.group === gid).length;
+  if (!(await confirmBox(`حذف مجموعة «${esc(g.name)}»؟ ${n ? `سيبقى أولادها (${ar(n)}) في التطبيق بدون مجموعة، مع كل حضورهم.` : ''}`, 'حذف المجموعة', true))) return groupsForm();
+  S.kids.forEach(k => { if (k.group === gid) k.group = ''; });
+  S.groups = S.groups.filter(x => x.id !== gid);
+  if (curGrp() === gid) UI.grp = 'all';
+  if (save()){ render(); groupsForm(); }
+}
+function moveForm(){
+  const ids = UI.sel ? [...UI.sel] : [];
+  if (!ids.length) return toast('حدّد ولداً واحداً على الأقل', 'err');
+  const rows = S.groups.map(g => `<button class="day-row" data-act="move-to" data-g="${g.id}"><span>${esc(g.name)}</span><span class="st">${ar(S.kids.filter(k => k.group === g.id).length)}</span></button>`).join('');
+  openModal(`<h3>نقل ${ar(ids.length)} ${ids.length > 2 && ids.length < 11 ? 'أولاد' : 'ولد'} إلى مجموعة</h3>
+    ${rows ? `<div class="day-list" style="max-height:34vh">${rows}<button class="day-row" data-act="move-to" data-g=""><span>بدون مجموعة</span></button></div>` : ''}
+    <div class="field" style="margin-top:14px"><label for="ng">${rows ? 'أو أنشئ مجموعة جديدة' : 'اسم المجموعة الجديدة'}</label><input type="text" id="ng" maxlength="30" placeholder="مثال: الأشبال"></div>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="ng-ok">إنشاء ونقل</button></div>
+    <p class="nt-note">ما سُجّل للأولاد من حضور وأوسمة وشهادات يبقى محسوباً لهم كما هو.</p>`);
+  $('#ng-ok').addEventListener('click', () => { const g = addGroup($('#ng').value); if (g) doMove(g.id); });
+}
+function doMove(gid){
+  const ids = new Set(UI.sel || []); if (!ids.size) return;
+  S.kids.forEach(k => { if (ids.has(k.id)) k.group = gid; });
+  if (save()){ UI.sel = null; closeModal(); render(); toast(`تم نقل ${ar(ids.size)} إلى «${grpName(gid)}» ✓`); track('event/group-move', 'نقل أولاد لمجموعة'); }
+}
+
+/* ---------- البحث والتسجيل السريع والتراجع ---------- */
+function searchBox(){
+  return `<div class="qbox"><input type="search" id="q" inputmode="search" enterkeyhint="done" placeholder="ابحث برقم الولد أو اسمه، ثم «تم» لتسجيله" autocomplete="off" aria-label="بحث"><small id="q-hint"></small></div>`;
+}
+function applySearch(){
+  const inp = $('#q'); if (!inp) return [];
+  const q = normAr(inp.value), isNum = /^\d+$/.test(q), vis = [];
+  document.querySelectorAll('#view .kid-row[data-id]').forEach(r => {
+    const k = getKid(r.dataset.id); if (!k) return;
+    const ok = !q || (isNum ? String(k.no).startsWith(q) : normAr(k.name).includes(q));
+    r.style.display = ok ? '' : 'none'; if (ok) vis.push(k);
+  });
+  const exact = isNum ? vis.find(k => String(k.no) === q) : null;
+  const target = exact || (vis.length === 1 ? vis[0] : null);
+  const h = $('#q-hint');
+  if (h) h.textContent = !q ? '' : target ? `اضغط «تم» لتسجيل حضور: ${target.name} (${ar(target.no)})` : vis.length ? `${ar(vis.length)} نتيجة` : 'لا نتائج';
+  return target;
+}
+function quickMark(){
+  const inp = $('#q'); const k = applySearch(); if (!inp || !k) return;
+  if (UI.draft.has(k.id)){ toast(`${k.name} مسجّل حاضر مسبقاً`); }
+  else {
+    snapUndo(); UI.draft.add(k.id); UI.dirty = true;
+    const r = document.querySelector(`#view .kid-row[data-id="${k.id}"]`); if (r){ r.classList.add('on'); r.setAttribute('aria-pressed', 'true'); }
+    if (navigator.vibrate) navigator.vibrate(12);
+    updateAttUI(); toastUndo(`حضر: ${k.name} (${ar(k.no)})`);
+  }
+  inp.value = ''; applySearch(); inp.focus();
+}
+function snapUndo(){ UI.undo = { date: UI.viewDate, set: new Set(UI.draft), dirty: UI.dirty }; }
+function toastUndo(msg){
+  const t = $('#toast'); t.className = 'act';
+  t.innerHTML = `<span>${esc(msg)}</span><button data-act="undo">↶ تراجع</button>`;
+  requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 5000);
+}
+function doUndo(){
+  const u = UI.undo; UI.undo = null; $('#toast').classList.remove('show');
+  if (!u || u.date !== UI.viewDate || UI.tab !== 'att') return;
+  UI.draft = u.set; UI.dirty = u.dirty; render(); toast('تم التراجع');
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'q') applySearch(); });
+document.addEventListener('keydown', e => { if (e.target && e.target.id === 'q' && e.key === 'Enter'){ e.preventDefault(); quickMark(); } });
+
+/* ---------- عدّاد أيام الحملة ---------- */
+function dayCounter(){
+  if (!S.startDate || S.demo || !S.kids.length) return '';
+  const n = Math.round((dateOf(UI.viewDate) - dateOf(S.startDate)) / 864e5) + 1;
+  if (n < 1) return '';
+  return `<div class="daycount"><span>اليوم <b>${ar(n)}</b> ${n <= GOAL ? 'من ' + ar(GOAL) : 'من الحملة'}</span><i><em style="width:${(Math.min(n / GOAL, 1) * 100).toFixed(1)}%"></em></i></div>`;
+}
+
+/* ---------- طباعة كل الشهادات في ملف واحد ---------- */
+function printAll(){
+  const ks = S.kids.filter(k => S.certs[k.id]).sort((a, b) => S.certs[a.id].no - S.certs[b.id].no);
+  if (!ks.length) return;
+  track('event/cert-print-all', 'طباعة كل الشهادات');
+  $('#print-area').innerHTML = ks.map((k, i) => certHTML(k, 'pa' + i)).join('');
+  toast(`جاري تجهيز ${ar(ks.length)} شهادة — صفحة لكل بطل`);
+  const doPrint = () => { try { window.print(); } catch(e){ toast('تعذّر فتح نافذة الطباعة', 'err'); } };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(doPrint, 400)); else setTimeout(doPrint, 600);
+}
+
+/* ---------- الاستيراد من Excel / CSV (القراءة على الجهاز، بدون مكتبات خارجية) ---------- */
+function parseCSV(t){
+  t = String(t).replace(/^﻿/, '');
+  const first = t.split(/\r?\n/)[0] || '';
+  const d = [';', '\t', ','].reduce((b, c) => (first.split(c).length > first.split(b).length ? c : b), ',');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++){
+    const c = t[i];
+    if (q){ if (c === '"'){ if (t[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === d){ row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim()));
+}
+async function unzipEntries(buf, want){
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  if (eocd < 0) throw new Error('الملف ليس ملف Excel صالحاً');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const out = {}, dec = new TextDecoder();
+  for (let i = 0; i < n && p + 46 <= buf.length; i++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+    const fl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + fl));
+    p += 46 + fl + xl + cl;
+    if (!want(name)) continue;
+    if (usize > 40e6) throw new Error('الملف كبير جداً');
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    const data = buf.subarray(start, start + csize);
+    let bytes;
+    if (method === 0) bytes = data;
+    else if (method === 8){
+      if (typeof DecompressionStream !== 'function') throw new Error('متصفحك لا يدعم قراءة ملفات Excel — احفظ الملف بصيغة CSV وجرّب مجدداً');
+      bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    } else continue;
+    out[name] = dec.decode(bytes);
+  }
+  return out;
+}
+async function parseXLSX(buf){
+  const f = await unzipEntries(buf, n => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const X = s => new DOMParser().parseFromString(s, 'application/xml');
+  const txt = el => Array.from(el.getElementsByTagName('t'), t => t.textContent).join('');
+  const shared = f['xl/sharedStrings.xml'] ? Array.from(X(f['xl/sharedStrings.xml']).getElementsByTagName('si'), txt) : [];
+  let path = null;
+  try {
+    const sh = X(f['xl/workbook.xml']).getElementsByTagName('sheet')[0];
+    const rid = sh.getAttribute('r:id');
+    const rel = Array.from(X(f['xl/_rels/workbook.xml.rels']).getElementsByTagName('Relationship')).find(r => r.getAttribute('Id') === rid);
+    if (rel) path = 'xl/' + rel.getAttribute('Target').replace(/^\//, '').replace(/^xl\//, '');
+  } catch(e){}
+  if (!path || !f[path]) path = Object.keys(f).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
+  if (!path || !f[path]) throw new Error('لم نجد ورقة بيانات في الملف');
+  const colIdx = ref => { const m = /^([A-Z]+)/.exec(ref || ''); if (!m) return -1; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const rows = [];
+  for (const r of X(f[path]).getElementsByTagName('row')){
+    const row = []; let auto = 0;
+    for (const c of r.getElementsByTagName('c')){
+      let i = colIdx(c.getAttribute('r')); if (i < 0) i = auto; auto = i + 1;
+      if (i >= 60) continue;
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+      row[i] = t === 's' ? (shared[+(v && v.textContent)] || '') : t === 'inlineStr' ? txt(c) : (v ? v.textContent : '');
+    }
+    const full = Array.from(row, x => x == null ? '' : String(x));
+    if (full.some(x => x.trim())) rows.push(full);
+    if (rows.length > 2000) break;
+  }
+  return rows;
+}
+async function readTable(file){
+  if (file.size > 5e6) throw new Error('الملف كبير جداً (الحد ٥ ميغابايت)');
+  const n = (file.name || '').toLowerCase();
+  if (n.endsWith('.xls')) throw new Error('صيغة xls القديمة غير مدعومة — احفظ الملف بصيغة xlsx أو CSV');
+  if (n.endsWith('.csv') || file.type === 'text/csv') return parseCSV(await file.text());
+  return parseXLSX(new Uint8Array(await file.arrayBuffer()));
+}
+function importForm(){
+  openModal(`<h3>📥 استيراد الأسماء من Excel</h3>
+    <p class="msg">ارفع ملف Excel (xlsx) أو CSV بأي ترتيب للأعمدة، ثم اختر عمود الاسم وراجع الأسماء قبل الإضافة. يُقرأ الملف على جوالك فقط ولا يُرفع إلى أي مكان.</p>
+    <input type="file" id="imp-file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    <button class="btn-gold" id="imp-pick">اختر ملف الأسماء</button>
+    <button class="btn-ghost" style="width:100%;margin-top:10px" id="imp-tpl">⬇️ ليس عندك ملف؟ نزّل ملفاً فارغاً جاهزاً</button>
+    <div class="err-msg" id="imp-err"></div>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button></div>`);
+  $('#imp-pick').addEventListener('click', () => $('#imp-file').click());
+  $('#imp-tpl').addEventListener('click', () => {
+    const csv = '﻿' + 'م,اسم الولد,جوال ولي الأمر\n' + Array.from({ length: 10 }, (_, i) => `${i + 1},,`).join('\n') + '\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'rijal-alfajr-names.csv'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('تم تنزيل الملف — املأه وارفعه هنا');
+  });
+  $('#imp-file').addEventListener('change', async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    try {
+      const rows = await readTable(f);
+      if (!rows.length) throw new Error('الملف فارغ');
+      importMap(rows);
+    } catch(e){ $('#imp-err').textContent = e.message || 'تعذّرت قراءة الملف'; }
+  });
+}
+function importMap(rows){
+  rows = rows.slice(0, 1001);
+  const ncol = Math.min(Math.max(...rows.map(r => r.length)), 12);
+  const h = (rows[0] || []).map(x => normAr(x));
+  const header = rows.length > 1 && h.some(x => /اسم|name|طالب|ولد|طفل|جوال|هاتف|موبايل|phone|mobile|رقم/.test(x));
+  const data = header ? rows.slice(1) : rows;
+  const colScore = (i, re) => data.slice(0, 40).filter(r => re.test(String(r[i] || '').trim())).length;
+  let name = h.findIndex(x => /اسم|name|طالب|ولد|طفل/.test(x) && !/اب|اسره|عائله|كنيه|ولي/.test(x));
+  if (name < 0 || !header){ let best = -1, bi = -1; for (let i = 0; i < ncol; i++){ const s = colScore(i, /[ء-ي]{2,}/); if (s > best){ best = s; bi = i; } } name = bi; }
+  let phone = header ? h.findIndex(x => /جوال|هاتف|موبايل|phone|mobile|واتس|تواصل/.test(x)) : -1;
+  if (phone < 0){ for (let i = 0; i < ncol; i++){ if (i !== name && colScore(i, /^\+?[\d٠-٩\s-]{9,16}$/) >= Math.max(1, data.slice(0, 40).length / 2)){ phone = i; break; } } }
+  const g = curGrp();
+  UI.imp = { rows, ncol, header, name, last: -1, phone, grp: g !== 'all' ? g : '' };
+  renderImport();
+}
+function importList(){
+  const m = UI.imp, out = [], seen = new Set(S.kids.map(k => normAr(k.name)));
+  let dup = 0;
+  if (m.name < 0) return { out, dup };
+  for (const r of (m.header ? m.rows.slice(1) : m.rows)){
+    const name = [r[m.name], m.last >= 0 ? r[m.last] : ''].map(x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ').slice(0, 40).trim();
+    if (name.length < 2 || /^[\d٠-٩.\s-]+$/.test(name)) continue;
+    const key = normAr(name); if (seen.has(key)){ dup++; continue; } seen.add(key);
+    let phone = m.phone >= 0 ? normPhone(String(r[m.phone] == null ? '' : r[m.phone])) : '';
+    if (phone && !phoneOK(phone)) phone = '';
+    out.push({ name, phone });
+    if (out.length >= 500) break;
+  }
+  return { out, dup };
+}
+function renderImport(){
+  const m = UI.imp, { out, dup } = importList();
+  const hdr = i => m.header ? String(m.rows[0][i] || '').trim() || 'عمود ' + ar(i + 1) : 'عمود ' + ar(i + 1);
+  const smp = i => String(((m.header ? m.rows[1] : m.rows[0]) || [])[i] || '').trim();
+  const cols = Array.from({ length: m.ncol }, (_, i) => {
+    const tag = i === m.name ? '<em>١</em>' : i === m.last ? '<em>٢</em>' : '';
+    return `<button class="icol ${tag ? 'on' : ''}" data-act="imp-col" data-c="${i}">${tag}<b>${esc(hdr(i).slice(0, 24))}</b><small>${esc(smp(i).slice(0, 24)) || '—'}</small></button>`;
+  }).join('');
+  const opt = (v, l, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
+  openModal(`<h3>📥 استيراد من Excel</h3>
+    <p class="msg" style="margin-bottom:8px"><b>اضغط عمود الاسم</b>. وإذا كانت الكنية في عمود منفصل اضغطه بعده.</p>
+    <div class="icols">${cols}</div>
+    <label class="icheck"><input type="checkbox" id="imp-h" ${m.header ? 'checked' : ''}> الصف الأول عناوين</label>
+    <div class="field"><label for="imp-ph">عمود جوال ولي الأمر (اختياري)</label><select id="imp-ph">${opt(-1, 'لا يوجد', m.phone < 0)}${Array.from({ length: m.ncol }, (_, i) => opt(i, hdr(i), m.phone === i)).join('')}</select></div>
+    ${S.groups.length ? `<div class="field"><label for="imp-g">إضافة إلى مجموعة</label><select id="imp-g">${opt('', 'بدون مجموعة', !m.grp)}${S.groups.map(g => opt(g.id, g.name, m.grp === g.id)).join('')}</select></div>` : ''}
+    <div class="ipreview">${out.length ? `<small>هكذا ستُحفظ:</small>${out.slice(0, 3).map((x, i) => `<div>${ar(i + 1)}. ${esc(x.name)}${x.phone ? ` <span dir="ltr">+${esc(x.phone)}</span>` : ''}</div>`).join('')}<small>الأسماء الجديدة: ${ar(out.length)}${dup ? ` · مكرّر تم تجاهله: ${ar(dup)}` : ''}</small>` : '<small>اختر عمود الاسم لتظهر المعاينة.</small>'}</div>
+    <div class="row"><button class="btn-ghost" data-act="imp-again">ملف آخر</button><button class="btn-gold" data-act="imp-add" ${out.length ? '' : 'disabled'}>أضف الأسماء (${ar(out.length)})</button></div>`);
+  $('#imp-h').addEventListener('change', e => { m.header = e.target.checked; renderImport(); });
+  $('#imp-ph').addEventListener('change', e => { m.phone = +e.target.value; renderImport(); });
+  const gs = $('#imp-g'); if (gs) gs.addEventListener('change', e => { m.grp = e.target.value; });
+}
+function importCol(i){
+  const m = UI.imp; if (!m) return;
+  if (i === m.name){ m.name = m.last; m.last = -1; }
+  else if (i === m.last) m.last = -1;
+  else if (m.name < 0) m.name = i;
+  else m.last = i;
+  if (m.phone === m.name || m.phone === m.last) m.phone = -1;
+  renderImport();
+}
+function importAdd(){
+  const m = UI.imp; if (!m) return;
+  const { out } = importList(); if (!out.length) return;
+  let joined = UI.viewDate < todayKey() ? UI.viewDate : todayKey();
+  if (S.startDate && S.startDate < joined) joined = S.startDate;
+  const grp = S.groups.some(g => g.id === m.grp) ? m.grp : '';
+  let no = nextNo();
+  const backup = JSON.stringify(S);
+  out.forEach(x => S.kids.push({ id: uid(), name: x.name, phone: x.phone, joined, no: no++, group: grp }));
+  if (!save()){ S = JSON.parse(backup); return; }
+  UI.imp = null; closeModal(); render();
+  toast(`تمت إضافة ${ar(out.length)} ${out.length > 2 && out.length < 11 ? 'أولاد' : 'ولد'} ✓`);
+  track('event/import-excel', 'استيراد أسماء من Excel');
+}
+
 document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) track('event/privacy-open'); });
 (function init(){
   S = load();
@@ -1778,6 +2208,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
     save();
     firstRun = true;
   }
+  if (!firstRun) save();
   // تحديث اسم المسجد الافتراضي القديم
   if (S.mosque === 'مسجد الإخلاص'){ S.mosque = 'مسجد ببيلا الكبير'; save(); }
   if (migrateBanner() === true) return;
