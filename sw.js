@@ -1,5 +1,5 @@
 // خدمة العمل بدون إنترنت: تحفظ ملفات التطبيق والخطوط على الجهاز
-const CACHE = 'rijal-alfajr-v12';
+const CACHE = 'rijal-alfajr-v13';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // ملفات التطبيق: الشبكة أولاً (لتصل التحديثات) ثم الذاكرة عند انقطاع الإنترنت
-  if (url.origin === location.origin){
+  if (url.origin === location.origin && !url.pathname.endsWith('.apk')){
     e.respondWith(fetch(e.request).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return res; })
       .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
   }

@@ -583,7 +583,7 @@ function exportContacts(){
 }
 
 /** سطر الإهداء أسفل كل الشاشات */
-const APP_URL = 'https://yazooo647-code.github.io/rijal-alfajr/';
+const APP_URL = 'https://rijal-alfajr.github.io/';
 const creditHTML = () => `<div class="credit">
   <div class="cr-tag">✦ صدقة جارية ✦</div>
   <div class="cr-by">من تطوير شركة <b>MZ GOLDEN</b></div>
@@ -1040,7 +1040,7 @@ async function shareApp(){
    تعمل فقط بعد وضع معرّف التطبيق ONESIGNAL_APP_ID، وعلى رابط https.
    على الآيفون: يجب تثبيت التطبيق على الشاشة الرئيسية وفتحه من الأيقونة. */
 const ONESIGNAL_APP_ID = '';
-const PUSH_SCOPE = '/rijal-alfajr/push/onesignal/';
+const PUSH_SCOPE = new URL('push/onesignal/', location.href).pathname;
 let pushReady = false;
 function pushAvailable(){ return !!ONESIGNAL_APP_ID && /^https:$/.test(location.protocol) && 'Notification' in window && 'serviceWorker' in navigator; }
 function initPush(){
@@ -1091,7 +1091,7 @@ const DEV_WA = '963933029074';
 async function checkAnnounce(){
   if (!/^https?:$/.test(location.protocol) || !navigator.onLine) return;
   try {
-    const r = await fetch('announce.json?t=' + Date.now(), { cache: 'no-store' });
+    const r = await fetch('https://yazooo647-code.github.io/rijal-alfajr/announce.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return;
     const a = await r.json();
     if (!a || !a.id || !a.active) return;
