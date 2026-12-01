@@ -1,7 +1,7 @@
 name: تحديث إحصائيات اللوحة
 on:
   schedule:
-    - cron: '7,37 * * * *'   # كل نصف ساعة
+    - cron: '*/5 * * * *'   # كل ٥ دقائق
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -22,12 +22,9 @@ jobs:
           GC_TOKEN: ${{ secrets.GC_TOKEN }}
           DASH_PASS: ${{ secrets.DASH_PASS }}
         run: node scripts/fetch-stats.mjs
-      - name: حفظ الملف
+      - name: نشر على فرع stats (بدون إعادة بناء الموقع)
         run: |
-          if git diff --quiet -- stats.enc.json 2>/dev/null && git ls-files --error-unmatch stats.enc.json >/dev/null 2>&1; then echo "لا تغيير"; exit 0; fi
-          git config user.name "rijal-alfajr-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stats.enc.json
-          git commit -m "تحديث الإحصائيات"
-          git pull --rebase origin main
-          git push
+          mkdir -p /tmp/out && cp stats.enc.json /tmp/out/ && cd /tmp/out
+          git init -q -b stats
+          git add stats.enc.json && git -c user.name="rijal-alfajr-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "stats"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" stats
