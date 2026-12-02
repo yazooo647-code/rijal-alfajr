@@ -1218,6 +1218,7 @@ async function checkAnnounce(){
     const req = !!a.required && a.link && /^https:\/\//i.test(a.link);
     if (!req){ seen.push(a.id); lsSet('rijalAlFajr.ann', seen); }
     track('event/announce-shown', 'عرض رسالة: ' + a.id);
+    annTrack(a.id, 'shown');
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
       <p class="msg" style="white-space:pre-line">${esc(a.body || '')}</p>
       <div class="row">${a.cta === 'register'
@@ -1232,10 +1233,25 @@ async function checkAnnounce(){
       $('#ann-req').addEventListener('click', () => {
         const sn = lsGet('rijalAlFajr.ann', []); if (!sn.includes(a.id)){ sn.push(a.id); lsSet('rijalAlFajr.ann', sn); }
         track('event/announce-click', 'ضغط زر رسالة: ' + a.id);
+        annTrack(a.id, 'click');
         setTimeout(() => { UI.locked = false; closeModal(); }, 600);
       });
+    } else {
+      UI.annOpen = a.id;
+      document.querySelectorAll('#modal-root a.btn-gold[href]').forEach(l => l.addEventListener('click', () => { if (UI.annOpen){ annTrack(UI.annOpen, 'click'); UI.annOpen = null; } }));
+      const rg = document.querySelector('#modal-root [data-act="register"]'); if (rg) rg.addEventListener('click', () => { if (UI.annOpen){ annTrack(UI.annOpen, 'register'); UI.annOpen = null; } });
     }
   } catch(e){ console.warn('تعذّر جلب الرسائل:', e); }
+}
+/** تتبّع تفاعل الشيوخ مع رسائل الإدارة: عرض / ضغط الزر / إغلاق / تعريف بالمسجد (أعداد فقط، واسم المسجد إن كان معرّفاً) */
+function annTrack(id, action){
+  const lbl = { shown: 'عرض', click: 'ضغط الزر', close: 'إغلاق', register: 'عرّفنا بمسجدك' }[action] || action;
+  const safe = String(id).replace(/[\/?#&]/g, '-');
+  track(`msg/${safe}/${action}`, `رسالة ${id}: ${lbl}`);
+  if (S.registered && S.registered.mosque){
+    const cl = t => String(t || '').replace(/[\/?#&]/g, ' ').replace(/\s+/g, ' ').trim();
+    track(`msgm/${safe}/${action}/${cl(S.registered.city)}/${cl(S.registered.mosque)}`, `${S.registered.mosque} — ${lbl}`);
+  }
 }
 /** نموذج «عرّفنا بمسجدك»: يُرسل باختيار الشيخ اسم المسجد والمدينة وعدد الأولاد فقط */
 function registerForm(){
@@ -1684,7 +1700,7 @@ function openModal(html){
   root.classList.add('open');
   $('#mback').addEventListener('click', e => { if (e.target.id === 'mback' && !UI.locked){ const r = UI._confirm; UI._confirm = null; closeModal(); r && r(false); } });
 }
-function closeModal(){ if (UI.locked) return; try { if (SCAN){ stopScan(); setTimeout(render, 0); } } catch(e){} const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; document.body.style.overflow = ''; }
+function closeModal(){ if (UI.locked) return; if (UI.annOpen){ try { annTrack(UI.annOpen, 'close'); } catch(e){} UI.annOpen = null; } try { if (SCAN){ stopScan(); setTimeout(render, 0); } } catch(e){} const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; document.body.style.overflow = ''; }
 function confirmBox(msg, ok = 'تأكيد', danger = false){
   return new Promise(res => {
     openModal(`<h3>تأكيد</h3><p class="msg">${msg}</p><div class="row"><button class="btn-ghost" data-act="cf-no">إلغاء</button><button class="${danger ? 'btn-danger' : 'btn-gold'}" data-act="cf-yes">${ok}</button></div>`);

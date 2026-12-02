@@ -88,6 +88,12 @@ body{overflow-x:hidden}
 .foot a{color:var(--navy);font-weight:800}
 .loading{opacity:.5;pointer-events:none}
 @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}.frow{grid-template-columns:118px 1fr 44px}.kpi b{font-size:26px}}
+.msgst{border:1px solid #E4E9F0;border-radius:14px;padding:12px 14px;margin-top:10px}
+.msgst-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.msgst-h small{color:#6B7A90}
+.msgst-k{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.msgst-k span{font-size:13px;background:#F5F7FA;border-radius:10px;padding:6px 10px}
+.msgst-k b{font-size:15px}
 </style>
 </head>
 <body>
@@ -234,6 +240,21 @@ function kidsChart(ks){
   return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
 
+
+/* ===== تفاعل الشيوخ مع الرسائل ===== */
+function msgStats(){
+  const m = new Map();
+  const get = id => m.get(id) || (m.set(id, { id, shown: 0, click: 0, close: 0, register: 0, mosques: new Map(), last: '' }), m.get(id));
+  data.hits.forEach(h => {
+    let x = /^\/?msg\/([^/]+)\/(shown|click|close|register)$/.exec(h.path);
+    if (x){ const o = get(x[1]); o[x[2]] += h.count; (h.stats || []).forEach(s => { if (s.daily > 0 && s.day > o.last) o.last = s.day; }); return; }
+    x = /^\/?msgm\/([^/]+)\/(shown|click|close|register)\/(.*)$/.exec(h.path);
+    if (x){ const o = get(x[1]); const parts = x[3].split('/'); const key = (parts.slice(1).join('/') || '—') + ' — ' + (parts[0] || '');
+      const r = o.mosques.get(key) || {}; r[x[2]] = (r[x[2]] || 0) + h.count; o.mosques.set(key, r); }
+  });
+  return [...m.values()].sort((a, b) => b.id.localeCompare(a.id));
+}
+
 /* ===== الرسم ===== */
 function chartSVG(){
   const a = seriesOf('event/active-day'), b = seriesOf('event/attendance-saved');
@@ -288,6 +309,14 @@ function render(){
         <div class="kpi" style="--c:#14B8A6"><div class="ic">📈</div><b>${ar(ks.avgP)}</b><span>متوسط الحضور اليومي</span><small>في الفترة المختارة</small></div>
         <div class="kpi" style="--c:#0F8F80"><div class="ic">🕋</div><b>${ar(ks.sumP)}</b><span>مجموع صلوات فجر</span><small>حضور مسجّل في الفترة</small></div>
       </section>${kidsChart(ks)}` : `<div class="empty">لا توجد أرقام بعد — تظهر بعد أول حفظ حضور من جهاز حدّث التطبيق.</div>`}
+    </div>
+
+    <div class="card"><h2>تفاعل الشيوخ مع الرسائل</h2>
+      <p class="lead">لكل رسالة: كم جوالاً رآها، وكم ضغط زرّها، وكم أغلقها. وأسماء المساجد المعرّفة التي تفاعلت.</p>
+      ${(() => { const ms2 = msgStats(); if (!ms2.length) return '<div class="empty">لا توجد بيانات تفاعل بعد — تظهر بعد أول عرض لرسالة على جهاز حدّث التطبيق.</div>';
+        return ms2.map(o => `<div class="msgst"><div class="msgst-h"><b dir="ltr">${esc(o.id)}</b><small>${o.last ? 'آخر نشاط ' + fmtDay(o.last) : ''}</small></div>
+          <div class="msgst-k"><span>👁️ رأوها <b>${ar(o.shown)}</b></span><span>💬 ضغطوا الزر <b>${ar(o.click)}</b></span><span>✕ أغلقوها <b>${ar(o.close)}</b></span>${o.register ? `<span>🤍 عرّفوا بمسجدهم <b>${ar(o.register)}</b></span>` : ''}<span>نسبة الاستجابة <b>${o.shown ? ar(Math.round((o.click + o.register) / o.shown * 100)) + '٪' : '—'}</b></span></div>
+          ${o.mosques.size ? `<table><thead><tr><th>المسجد</th><th>رأى</th><th>ضغط الزر</th><th>أغلق</th></tr></thead><tbody>${[...o.mosques].map(([k, r]) => `<tr><td>${esc(k)}</td><td>${r.shown ? '✓' : '—'}</td><td>${r.click ? '✅' : '—'}</td><td>${r.close ? '✓' : '—'}</td></tr>`).join('')}</tbody></table>` : ''}</div>`).join(''); })()}
     </div>
 
     <div class="card"><h2>المساجد التي عرّفت بنفسها</h2>
