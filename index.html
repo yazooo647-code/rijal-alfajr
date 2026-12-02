@@ -463,6 +463,22 @@ input{font-family:inherit}
 .kmeta{font-size:13px;font-weight:800;color:var(--muted);margin:2px 0 6px}
 #toast.act{pointer-events:auto;padding:8px 8px 8px 14px}
 #toast.act button{flex:none;padding:7px 12px;border-radius:10px;background:var(--gold-grad);color:#2a1f02;font-weight:900;font-size:13px}
+.scan{display:flex;flex-direction:column;gap:10px}
+.scan-head{display:flex;justify-content:space-between;align-items:center;font-size:16px}
+.scan-head span{font-weight:900;color:#0F8F80;background:var(--teal-bg);padding:4px 12px;border-radius:999px}
+.scan-cam{position:relative;width:100%;aspect-ratio:1/1;border-radius:18px;overflow:hidden;background:#000}
+.scan-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-frame{position:absolute;inset:16%;border:3px solid rgba(243,210,122,.95);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+.scan-flash{position:absolute;inset:0;opacity:0;pointer-events:none}
+.scan-flash.ok{background:rgba(20,184,166,.45)}.scan-flash.bad{background:rgba(220,38,38,.45)}.scan-flash.dup{background:rgba(201,162,39,.35)}
+.scan-flash.go{animation:scfl .5s ease-out}
+@keyframes scfl{from{opacity:1}to{opacity:0}}
+.scan-last{text-align:center;font-size:18px;font-weight:900;min-height:28px;color:var(--muted)}
+.scan-last.ok{color:#0F8F80}.scan-last.bad{color:#B91C1C}.scan-last.dup{color:#8E6B0C}
+.scan-list{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+.scan-list>span{font-size:12.5px;font-weight:800;background:var(--bg);border-radius:10px;padding:4px 8px}
+#modal-root.scanning .sheet{max-height:96vh}
+.bdg-grid{display:none}
 #print-area{display:none}
 @media print{
   @page{size:A4 portrait;margin:0}
@@ -471,6 +487,16 @@ input{font-family:inherit}
   #print-area{display:block!important}
   #print-area .cert{width:210mm;height:296.6mm;transform:none!important;page-break-after:avoid;break-inside:avoid}
   #print-area .cert + .cert{break-before:page;page-break-before:always}
+  .bdg-grid{display:grid!important;grid-template-columns:repeat(3,1fr);gap:3mm;padding:6mm;direction:rtl}
+  .bdg{height:66mm;border:1.2mm solid #C9A227;border-radius:4mm;padding:2.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;break-inside:avoid;page-break-inside:avoid;background:#fff;font-family:Cairo,sans-serif}
+  .bdg-top{width:100%;background:#0B1A33;color:#fff;border-radius:2mm;padding:.8mm 2mm 1.2mm;display:flex;flex-direction:column;align-items:center;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bdg-brand{font-family:'Aref Ruqaa',serif;color:#E9C25A;font-size:12pt;line-height:1.25;white-space:nowrap}
+  .bdg-m{font-size:6.5pt;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+  .bdg-qr{width:29mm;height:29mm}.bdg-qr svg{width:100%;height:100%}
+  .bdg-nm{font-size:12pt;font-weight:900;color:#0B1A33;text-align:center;line-height:1.25;max-height:2.6em;overflow:hidden}
+  .bdg-no{font-size:9pt;font-weight:700;color:#6b5a1e}
+  .bdg-no b{font-size:12pt;color:#0B1A33}
+  .bdg-grid .bdg:nth-child(12n){break-after:page}
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
 @media (min-width:520px){ #app{border-radius:0} }
@@ -492,9 +518,10 @@ input{font-family:inherit}
    المستخدم الوحيد: الشيخ/المشرف. كل البيانات محفوظة على الجهاز (localStorage).
    ========================================================= */
 
-const LS_KEY = 'rijalAlFajr.v1';   // مفتاح التخزين
+const PREVIEW = /\/preview\//.test(location.pathname);   // نسخة تجريبية منفصلة البيانات
+const LS_KEY = PREVIEW ? 'rijalAlFajr.preview' : 'rijalAlFajr.v1';   // مفتاح التخزين
 const GOAL = 40;                   // هدف الأربعينية
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 
 /* ---------- أدوات مساعدة ---------- */
 /* ---------- إحصائيات استخدام مجهولة الهوية (GoatCounter) ----------
@@ -503,7 +530,7 @@ const APP_VERSION = '1.9';
 const GC_CODE = 'rijal-alfajr';
 const GC_URL = `https://${GC_CODE}.goatcounter.com/count`;
 const TQ_KEY = 'rijalAlFajr.tq';
-const trackOK = () => /^https?:$/.test(location.protocol) && !/^(localhost|127\.|192\.168\.|\[::1\])/.test(location.hostname);
+const trackOK = () => !PREVIEW && /^https?:$/.test(location.protocol) && !/^(localhost|127\.|192\.168\.|\[::1\])/.test(location.hostname);
 function lsGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function sendHit(h){
@@ -1014,7 +1041,7 @@ function vAttendance(){
   ${pushBanner()}
   ${S.demo ? `<div class="demo-banner"><span>✨ تشاهد بيانات تجريبية للتعرّف على التطبيق</span><button data-act="clear-demo">مسح البيانات التجريبية</button></div>` : ''}
   <div class="sec-head"><h2>الأولاد</h2><div class="sec-actions">
-    ${sk.length ? `<button class="chip-btn" data-act="all">الكل حاضر</button>` : ''}
+    ${sk.length ? `<button class="chip-btn" data-act="scan">📷 مسح QR</button><button class="chip-btn" data-act="all">الكل حاضر</button>` : ''}
     <button class="chip-btn gold" data-act="add-kid">+ ولد جديد</button></div></div>
   ${groupChips()}
   ${S.kids.length > 3 ? searchBox() : ''}
@@ -1166,6 +1193,7 @@ function pushBanner(){
    ويعرض الرسالة مرة واحدة لكل رقم رسالة. لا يوجد خادم ولا حسابات. */
 const DEV_WA = '963933029074';
 async function checkAnnounce(){
+  if (PREVIEW) return;
   if (!/^https?:$/.test(location.protocol) || !navigator.onLine) return;
   try {
     const r = await fetch('https://yazooo647-code.github.io/rijal-alfajr/announce.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1284,7 +1312,7 @@ function vKids(){
     </div>`).join('');
   return header({ title: 'لوحة الأبطال', sub: `${ar(S.kids.length)} ${S.kids.length > 2 && S.kids.length < 11 ? 'أولاد' : 'ولد'} مسجّل · الترتيب حسب التقدّم نحو الأربعين` }) + `
     <div class="kids" style="margin-top:-30px;position:relative;z-index:2">
-    ${S.kids.length && !sel ? `<div class="ktools"><button class="chip-btn" data-act="imp">📥 استيراد من Excel</button><button class="chip-btn" data-act="sel-on">☑︎ تحديد متعدد</button>${S.groups.length ? '' : '<button class="chip-btn" data-act="groups">🗂️ المجموعات</button>'}</div>` : ''}
+    ${S.kids.length && !sel ? `<div class="ktools"><button class="chip-btn" data-act="imp">📥 استيراد من Excel</button><button class="chip-btn" data-act="sel-on">☑︎ تحديد متعدد</button><button class="chip-btn" data-act="badges">🪪 وسامات QR</button>${S.groups.length ? '' : '<button class="chip-btn" data-act="groups">🗂️ المجموعات</button>'}</div>` : ''}
     ${groupChips()}
     ${cards || (S.kids.length ? '<div class="empty" style="margin:0"><h3>لا يوجد أولاد في هذه المجموعة</h3></div>' : emptyKids())}
     ${cards && !sel ? `<button class="add-card" data-act="add-kid">${IC.plus} إضافة ولد جديد</button>` : ''}
@@ -1480,6 +1508,9 @@ document.addEventListener('click', async e => {
         UI.dirty = true; render(); toastUndo(allOn ? `أُلغي تحديد ${ar(sc.length)}` : `تم تحديد ${ar(sc.length)} حاضرين`); break;
       }
       case 'undo': doUndo(); break;
+      case 'scan': scanMode(); break;
+      case 'scan-end': endScan(); break;
+      case 'badges': badgesForm(); break;
       case 'grp': UI.grp = el.dataset.g === 'all' ? 'all' : el.dataset.g; if (UI.sel) UI.sel = new Set(); render(); break;
       case 'groups': groupsForm(); break;
       case 'grp-ren': groupRename(el.dataset.g); break;
@@ -1640,7 +1671,7 @@ function openModal(html){
   root.classList.add('open');
   $('#mback').addEventListener('click', e => { if (e.target.id === 'mback'){ const r = UI._confirm; UI._confirm = null; closeModal(); r && r(false); } });
 }
-function closeModal(){ const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; document.body.style.overflow = ''; }
+function closeModal(){ try { if (SCAN){ stopScan(); setTimeout(render, 0); } } catch(e){} const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; document.body.style.overflow = ''; }
 function confirmBox(msg, ok = 'تأكيد', danger = false){
   return new Promise(res => {
     openModal(`<h3>تأكيد</h3><p class="msg">${msg}</p><div class="row"><button class="btn-ghost" data-act="cf-no">إلغاء</button><button class="${danger ? 'btn-danger' : 'btn-gold'}" data-act="cf-yes">${ok}</button></div>`);
@@ -2217,6 +2248,155 @@ function importAdd(){
   toast(`تمت إضافة ${ar(out.length)} ${out.length > 2 && out.length < 11 ? 'أولاد' : 'ولد'} ✓`);
   track('event/import-excel', 'استيراد أسماء من Excel');
 }
+
+/* =========================================================
+   وسامات QR والتفقّد بالمسح — كله على الجهاز، بلا إنترنت
+   الكود يحمل: RF1:<رمز المسجد>:<رقم الولد> فقط (لا أسماء ولا بيانات شخصية)
+   ========================================================= */
+function ensureQrKey(){
+  if (!S.qrKey || !/^[a-z0-9]{6}$/.test(S.qrKey)){
+    const a = new Uint8Array(6); (crypto.getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => a[i] = Math.random() * 256));
+    S.qrKey = Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+    save();
+  }
+  return S.qrKey;
+}
+const qrPayload = k => `RF1:${ensureQrKey()}:${k.no}`;
+const vendorURL = f => new URL('vendor/' + f, document.baseURI).href;
+const _libs = {};
+function loadLib(file, globalName){
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  if (_libs[file]) return _libs[file];
+  return _libs[file] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = vendorURL(file);
+    s.onload = () => window[globalName] ? res(window[globalName]) : rej(new Error('lib'));
+    s.onerror = () => { delete _libs[file]; rej(new Error('تعذّر تحميل أداة QR — افتح التطبيق مرة مع الإنترنت')); };
+    document.head.appendChild(s);
+  });
+}
+/** رسم QR كـ SVG من مربعات (بلا صور) */
+function qrSVG(text){
+  const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#0B1A33"/></svg>`;
+}
+/* ---------- طباعة الوسامات ---------- */
+function badgesForm(){
+  const sk = scopeKids();
+  if (!sk.length) return toast('أضف أولاداً أولاً', 'err');
+  const g = curGrp();
+  openModal(`<h3>🪪 وسامات QR للأولاد</h3>
+    <p class="msg">لكل ولد وسام عليه اسمه ورقمه وكود QR. يعلّقه على صدره، والمشرف يمسحه بالكاميرا عند الحضور.</p>
+    <div class="ipreview"><div>العدد: <b>${ar(sk.length)}</b> وسام${g !== 'all' ? ` — مجموعة «${esc(grpName(g))}»` : ''}</div><small>١٢ وسام في كل صفحة A4 — اطبعها على ورق مقوّى وقصّها.</small></div>
+    <p class="nt-note">🔒 الكود يحمل رمز مسجدكم ورقم الولد فقط، بلا اسم ولا أي بيانات. ولا يعمل إلا على تطبيق مسجدكم.</p>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="bd-print">${IC.print} طباعة الوسامات</button></div>`);
+  $('#bd-print').addEventListener('click', async () => {
+    try { await loadLib('qrcode.min.js', 'qrcode'); } catch(e){ return toast(e.message, 'err'); }
+    const cards = sk.slice().sort((a, b) => a.no - b.no).map(k => `<div class="bdg">
+      <div class="bdg-top"><span class="bdg-brand">رجال الفجر</span><span class="bdg-m">${esc(MQ())}</span></div>
+      <div class="bdg-qr">${qrSVG(qrPayload(k))}</div>
+      <div class="bdg-nm">${esc(k.name)}</div>
+      <div class="bdg-no">رقم <b>${ar(k.no)}</b>${k.group ? ` · ${esc(grpName(k.group))}` : ''}</div></div>`).join('');
+    $('#print-area').innerHTML = `<div class="bdg-grid">${cards}</div>`;
+    closeModal(); track('event/badges-print', 'طباعة وسامات QR');
+    const doPrint = () => { try { window.print(); } catch(e){ toast('تعذّر فتح نافذة الطباعة', 'err'); } };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(doPrint, 300)); else setTimeout(doPrint, 500);
+  });
+}
+/* ---------- وضع المسح ---------- */
+let SCAN = null;
+async function scanMode(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('الكاميرا غير متاحة في هذا المتصفح', 'err');
+  ensureQrKey();
+  openModal(`<div class="scan">
+    <div class="scan-head"><b>📷 التفقّد بالمسح</b><span id="sc-cnt">حضر ${ar(UI.draft.size)}</span></div>
+    <div class="scan-cam"><video id="sc-v" playsinline muted autoplay></video><div class="scan-frame"></div><div class="scan-flash" id="sc-f"></div></div>
+    <div class="scan-last" id="sc-l">وجّه الكاميرا نحو وسام الولد</div>
+    <div class="scan-list" id="sc-list"></div>
+    <button class="btn-gold" data-act="scan-end">إنهاء المسح</button>
+    <p class="nt-note" style="text-align:center">الصور لا تُحفظ ولا تُرسل — القراءة تتم على جوالك فقط.</p></div>`);
+  $('#modal-root').classList.add('scanning');
+  SCAN = { stream: null, timer: 0, last: '', lastAt: 0, recent: [], det: null, busy: false, canvas: document.createElement('canvas') };
+  try {
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch(e){
+    stopScan(); closeModal();
+    return toast(e && e.name === 'NotAllowedError' ? 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال' : 'تعذّر تشغيل الكاميرا', 'err');
+  }
+  const v = $('#sc-v'); if (!v){ stopScan(); return; }
+  v.srcObject = SCAN.stream; try { await v.play(); } catch(e){}
+  try {
+    if ('BarcodeDetector' in window){
+      const f = await window.BarcodeDetector.getSupportedFormats();
+      if (f.includes('qr_code')) SCAN.det = new window.BarcodeDetector({ formats: ['qr_code'] });
+    }
+  } catch(e){}
+  if (!SCAN.det){ try { await loadLib('jsqr.min.js', 'jsQR'); } catch(e){ stopScan(); closeModal(); return toast(e.message, 'err'); } }
+  track('event/scan-open', 'فتح وضع المسح');
+  SCAN.timer = setInterval(scanTick, 140);
+}
+async function scanTick(){
+  if (!SCAN || SCAN.busy) return;
+  const v = $('#sc-v'); if (!v || v.readyState < 2) return;
+  SCAN.busy = true;
+  try {
+    let txt = null;
+    if (SCAN.det){
+      const r = await SCAN.det.detect(v); if (r && r[0]) txt = r[0].rawValue;
+    } else {
+      const w = 480, h = Math.round(v.videoHeight / v.videoWidth * w) || 360, c = SCAN.canvas;
+      c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(v, 0, 0, w, h);
+      const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      if (r) txt = r.data;
+    }
+    if (txt) onScan(txt);
+  } catch(e){} finally { if (SCAN) SCAN.busy = false; }
+}
+function beep(ok){
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const ctx = beep.ctx || (beep.ctx = new A()); const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = ok ? 1320 : 300; o.type = 'sine'; g.gain.value = .12;
+    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + (ok ? .09 : .22));
+  } catch(e){}
+}
+function scanFlash(kind, msg){
+  const f = $('#sc-f'), l = $('#sc-l'); if (!f || !l) return;
+  f.className = 'scan-flash ' + kind; void f.offsetWidth; f.classList.add('go');
+  l.className = 'scan-last ' + kind; l.textContent = msg;
+}
+function onScan(txt){
+  const now = Date.now();
+  if (txt === SCAN.last && now - SCAN.lastAt < 2500) return;
+  SCAN.last = txt; SCAN.lastAt = now;
+  const m = /^RF1:([a-z0-9]{6}):(\d{1,5})$/.exec(String(txt).trim());
+  if (!m){ beep(false); return scanFlash('bad', 'هذا ليس وسام «رجال الفجر»'); }
+  if (m[1] !== S.qrKey){ beep(false); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); return scanFlash('bad', 'هذا الوسام لمسجد آخر'); }
+  const k = S.kids.find(x => x.no === +m[2]);
+  if (!k){ beep(false); return scanFlash('bad', `الرقم ${ar(+m[2])} غير موجود في القائمة`); }
+  if (UI.draft.has(k.id)){ beep(true); return scanFlash('dup', `${k.name} — مسجّل مسبقاً ✓`); }
+  UI.draft.add(k.id); UI.dirty = true;
+  beep(true); if (navigator.vibrate) navigator.vibrate(35);
+  scanFlash('ok', `✓ ${k.name} (${ar(k.no)})`);
+  SCAN.recent.unshift(k); SCAN.recent = SCAN.recent.slice(0, 6);
+  const c = $('#sc-cnt'); if (c) c.textContent = `حضر ${ar(UI.draft.size)}`;
+  const L = $('#sc-list'); if (L) L.innerHTML = SCAN.recent.map(x => `<span><span class="kno">${ar(x.no)}</span>${esc(x.name)}</span>`).join('');
+}
+function stopScan(){
+  if (!SCAN) return;
+  clearInterval(SCAN.timer);
+  try { SCAN.stream && SCAN.stream.getTracks().forEach(t => t.stop()); } catch(e){}
+  SCAN = null;
+  const r = $('#modal-root'); if (r) r.classList.remove('scanning');
+}
+function endScan(){
+  const n = SCAN ? SCAN.recent.length : 0;
+  stopScan(); closeModal(); render();
+  if (UI.dirty) toast('اضغط «حفظ الحضور» لتثبيت التفقّد ✓');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && SCAN) endScan(); });
 
 document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) track('event/privacy-open'); });
 (function init(){
