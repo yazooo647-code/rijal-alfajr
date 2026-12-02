@@ -1830,6 +1830,7 @@ document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, 
 /* ---------- نقل البيانات بين الرابط القديم والجديد ---------- */
 const NEW_HOST = 'rijal-alfajr.github.io', NEW_URL = 'https://rijal-alfajr.github.io/';
 const IS_OLD = location.host === 'yazooo647-code.github.io';
+const MIGRATE_POPUP = false;
 const hasReal = () => !S.demo && S.kids.some(k => !k.demo);
 const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = t => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
@@ -1886,6 +1887,7 @@ function migrateBanner(){
   // على الرابط القديم: إذا ما في بيانات حقيقية ننتقل مباشرة، وإذا في بيانات نعرض نقلها بضغطة
   if (!IS_OLD) return;
   if (!hasReal()){ location.replace(NEW_URL + location.search); return true; }
+  if (!MIGRATE_POPUP) return;   // رسالة النقل المنبثقة موقوفة حالياً (يبقى زر النقل في الإعدادات)
   if (lsGet('rijalAlFajr.mgAsk', '') === todayKey()) return;
   lsSet('rijalAlFajr.mgAsk', todayKey());
   setTimeout(() => {
