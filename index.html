@@ -1215,14 +1215,26 @@ async function checkAnnounce(){
     if (S.registered && (a.bodyRegistered || a.titleRegistered)){
       a = Object.assign({}, a, { title: a.titleRegistered || a.title, body: a.bodyRegistered || a.body, cta: a.ctaRegistered || 'none' });
     }
-    seen.push(a.id); lsSet('rijalAlFajr.ann', seen);
+    const req = !!a.required && a.link && /^https:\/\//i.test(a.link);
+    if (!req){ seen.push(a.id); lsSet('rijalAlFajr.ann', seen); }
     track('event/announce-shown', 'عرض رسالة: ' + a.id);
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
       <p class="msg" style="white-space:pre-line">${esc(a.body || '')}</p>
       <div class="row">${a.cta === 'register'
         ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" data-act="register">🤍 عرّفنا بمسجدك</button>`
+        : req ? `<a class="btn-gold" id="ann-req" style="text-decoration:none;width:100%" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : (a.link && /^https:\/\//i.test(a.link)) ? `<button class="btn-ghost" data-act="modal-close">إغلاق</button><a class="btn-gold" style="text-decoration:none" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : `<button class="btn-gold" data-act="modal-close">حسناً</button>`}</div>`);
+    if (req){
+      // رسالة إلزامية: لا تُغلق إلا بالضغط على الزر، ثم تُغلق تلقائياً ولا تعود
+      UI.locked = true;
+      const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
+      $('#ann-req').addEventListener('click', () => {
+        const sn = lsGet('rijalAlFajr.ann', []); if (!sn.includes(a.id)){ sn.push(a.id); lsSet('rijalAlFajr.ann', sn); }
+        track('event/announce-click', 'ضغط زر رسالة: ' + a.id);
+        setTimeout(() => { UI.locked = false; closeModal(); }, 600);
+      });
+    }
   } catch(e){ console.warn('تعذّر جلب الرسائل:', e); }
 }
 /** نموذج «عرّفنا بمسجدك»: يُرسل باختيار الشيخ اسم المسجد والمدينة وعدد الأولاد فقط */
@@ -1664,14 +1676,15 @@ function shareWA(id){
 
 /* ---------- النوافذ ---------- */
 function openModal(html){
+  if (UI.locked) return;
   const root = $('#modal-root');
   root.innerHTML = `<div class="modal-back" id="mback"><div class="modal" role="dialog" aria-modal="true">
     <div class="m-top"><button class="m-back" data-act="modal-x">${IC.back} رجوع</button><button class="m-x" data-act="modal-x" aria-label="إغلاق">✕</button></div>${html}</div></div>`;
   document.body.style.overflow = 'hidden';
   root.classList.add('open');
-  $('#mback').addEventListener('click', e => { if (e.target.id === 'mback'){ const r = UI._confirm; UI._confirm = null; closeModal(); r && r(false); } });
+  $('#mback').addEventListener('click', e => { if (e.target.id === 'mback' && !UI.locked){ const r = UI._confirm; UI._confirm = null; closeModal(); r && r(false); } });
 }
-function closeModal(){ try { if (SCAN){ stopScan(); setTimeout(render, 0); } } catch(e){} const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; document.body.style.overflow = ''; }
+function closeModal(){ if (UI.locked) return; try { if (SCAN){ stopScan(); setTimeout(render, 0); } } catch(e){} const r = $('#modal-root'); r.classList.remove('open'); r.innerHTML = ''; document.body.style.overflow = ''; }
 function confirmBox(msg, ok = 'تأكيد', danger = false){
   return new Promise(res => {
     openModal(`<h3>تأكيد</h3><p class="msg">${msg}</p><div class="row"><button class="btn-ghost" data-act="cf-no">إلغاء</button><button class="${danger ? 'btn-danger' : 'btn-gold'}" data-act="cf-yes">${ok}</button></div>`);
