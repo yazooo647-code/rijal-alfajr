@@ -2419,7 +2419,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
     setTimeout(async () => { try { await importState(await unpackState(code)); } catch(e){ toast(e.message || 'تعذّر نقل البيانات', 'err'); } }, 700);
   }
   setTimeout(trackLaunch, 1500);
-  if (!IS_OLD) setTimeout(checkAnnounce, 2500);
+  setTimeout(checkAnnounce, 2500);   // على الرابطين (القديم ينتظر إغلاق رسالة النقل أولاً)
   initPush();
   // فتح نافذة «عرّفنا بمسجدك» مباشرة عند الضغط على إشعار يحمل ?register=1
   try { const q = new URLSearchParams(location.search); if (q.get('register') === '1'){ history.replaceState(null, '', location.pathname); setTimeout(registerForm, 900); } } catch(e){}
