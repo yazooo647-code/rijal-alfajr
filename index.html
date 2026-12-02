@@ -545,6 +545,25 @@ function trackOnce(key, name, title){
   if (flags[key]) return; flags[key] = 1; lsSet('rijalAlFajr.tf', flags);
   track(name, title);
 }
+
+/** لقطة أرقام يومية مجهولة الهوية: عدد أولاد المسجد وعدد حاضري اليوم (أرقام فقط — لا أسماء ولا هواتف ولا معرّف للجهاز).
+    التاريخ في المسار حتى يُحسب الحضور ليومه الصحيح، وعند تعديل حضور يوم أُرسل سابقاً تُرسل «تصحيح» بالفرق. */
+function sendSnapshot(date, present){
+  if (S.demo || !trackOK()) return;
+  const K = S.kids.length, P = present, C = Object.keys(S.certs || {}).length;
+  const sent = lsGet('rijalAlFajr.snap', {});
+  const prev = sent[date], cur = [K, P];
+  if (prev && prev.join() === cur.join()) return;
+  if (!prev) track(`snap/${date}/${K}/${P}`, 'لقطة حضور يومية');
+  else track(`snapfix/${date}/${K}/${P}/${prev.join('/')}`, 'تصحيح لقطة حضور');
+  if (S.registered && S.registered.mosque){
+    const cl = t => String(t || '').replace(/[\/?#&]/g, ' ').replace(/\s+/g, ' ').trim();
+    track(`msnap/${cl(S.registered.city)}/${cl(S.registered.mosque)}/${date}/${K}/${P}/${C}`, `${S.registered.mosque} — ${S.registered.city}`);
+  }
+  sent[date] = cur;
+  const keys = Object.keys(sent).sort(); while (keys.length > 60) delete sent[keys.shift()];
+  lsSet('rijalAlFajr.snap', sent);
+}
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 function trackLaunch(){
   track('/app', 'فتح التطبيق', false);                                   // زيارة/جلسة
@@ -1549,6 +1568,7 @@ function saveAttendance(){
   if (!S.demo){
     trackOnce('att-' + date, 'event/attendance-saved', 'حفظ حضور يوم');
     if (arr.length) track('event/kids-present', 'أطفال حاضرون (' + Math.min(arr.length, 50) + ')');
+    sendSnapshot(date, arr.length);
     newCerts.forEach(() => track('event/certificate', 'شهادة أربعينية صدرت'));
   }
   if (newCerts.length) setTimeout(() => celebrate(newCerts), 450);
@@ -1695,7 +1715,7 @@ function openSettings(){
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
       <button class="btn-ghost" style="color:#B42318" id="st-reset">🗑️ حذف كل البيانات</button>
     </div><input type="file" id="st-file" accept="application/json,.json" hidden></div>
-    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور وعدد الشهادات) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل أبداً، ولا يُرسل اسم المسجد إلا إذا اخترت «عرّفنا بمسجدك» أو فعّلت التنبيهات (عبر خدمة OneSignal). <a href="${PRIVACY_URL}" target="_blank" rel="noopener">سياسة الخصوصية كاملة</a></div>
+    <div class="nt-note" style="margin-top:18px">🔒 يرسل التطبيق إحصائيات استخدام مجهولة الهوية فقط (مثل عدد مرات حفظ الحضور، وعدد أولاد المسجد وعدد الحاضرين يوم الحفظ كأرقام فقط) لنعرف عدد المستفيدين. لا تُرسل أسماء الأطفال ولا أرقام الأهل أبداً، ولا يُرسل اسم المسجد إلا إذا اخترت «عرّفنا بمسجدك» أو فعّلت التنبيهات (عبر خدمة OneSignal). <a href="${PRIVACY_URL}" target="_blank" rel="noopener">سياسة الخصوصية كاملة</a></div>
     <div class="ver">رجال الفجر · الإصدار ${ar(APP_VERSION)} · البيانات محفوظة على هذا الجهاز فقط<br>صدقة جارية · من تطوير شركة MZ GOLDEN<br>«الدالّ على الخير كفاعله»</div>`);
   let mode = S.mode;
   $('#st-mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('#st-mode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });

@@ -181,9 +181,58 @@ function mosques(){
     const prev = map.get(key);
     if (!prev || last > prev.last) map.set(key, { key, name, city, kids, last, first: (prev && prev.first < daysOn[0]) ? prev.first : daysOn[0] || '' });
   });
+  // دمج أرقام الأولاد الحقيقية من اللقطات اليومية
+  mosqueSnaps().forEach((v, key) => {
+    const [name, city] = key.split('|'); const prev = map.get(key) || { key, name, city, kids: '—', last: '', first: v.date };
+    map.set(key, Object.assign(prev, { snap: v, last: v.date > prev.last ? v.date : prev.last }));
+  });
   return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => b.last.localeCompare(a.last));
 }
 function fmtDay(d){ try { return new Intl.DateTimeFormat('ar-SY-u-nu-arab', { day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00:00')); } catch(e){ return d; } }
+
+
+/* ===== الأولاد والحضور الحقيقي (من لقطات snap اليومية) ===== */
+function kidsStats(){
+  const byDay = {};   // day -> {k, p}
+  const add = (d, k, pr, n) => { const o = byDay[d] || (byDay[d] = { k: 0, p: 0 }); o.k += k * n; o.p += pr * n; };
+  const from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  data.hits.forEach(h => {
+    let m = /^\/?snap\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)$/.exec(h.path);
+    if (m){ if (m[1] >= from) add(m[1], +m[2], +m[3], h.count); return; }
+    m = /^\/?snapfix\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(h.path);
+    if (m && m[1] >= from) add(m[1], +m[2] - +m[4], +m[3] - +m[5], h.count);
+  });
+  const ds = Object.keys(byDay).sort();
+  const last = ds[ds.length - 1];
+  const sumP = ds.reduce((a, d) => a + byDay[d].p, 0);
+  return { byDay, days: ds, last, lastP: last ? byDay[last].p : 0, maxK: ds.reduce((a, d) => Math.max(a, byDay[d].k), 0), sumP, avgP: ds.length ? Math.round(sumP / ds.length) : 0 };
+}
+function mosqueSnaps(){
+  const map = new Map();
+  data.hits.forEach(h => {
+    const m = /^\/?msnap\/(.*)\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)\/(\d+)$/.exec(h.path); if (!m) return;
+    const parts = m[1].split('/'); const city = parts[0] || '—', name = parts.slice(1).join('/') || '—';
+    const key = name + '|' + city, prev = map.get(key);
+    const v = { date: m[2], k: +m[3], p: +m[4], c: +m[5] };
+    if (!prev || v.date > prev.date || (v.date === prev.date && v.p > prev.p)) map.set(key, v);
+  });
+  return map;
+}
+function kidsChart(ks){
+  const list = []; for (let i = days - 1; i >= 0; i--){ const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push([d, (ks.byDay[d] || {}).p || 0]); }
+  const W = 640, H = 260, pl = 40, pb = 40, pt = 16, n = list.length;
+  const max = Math.max(4, ...list.map(x => x[1])); const step = Math.ceil(max / 4); const top = step * 4;
+  const bw = (W - pl - 10) / n; const y = v => pt + (H - pt - pb) * (1 - v / top);
+  let g = '';
+  for (let i = 0; i <= 4; i++){ const v = step * i; g += `<line x1="${pl}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="#E4E9F0"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="16" fill="#6B7A90" font-family="Cairo">${ar(v)}</text>`; }
+  list.forEach(([d, v], i) => {
+    const x = W - 6 - (i + 1) * bw, w = Math.max(3, bw * .6);
+    g += `<rect x="${x + (bw - w) / 2}" y="${y(v)}" width="${w}" height="${H - pb - y(v)}" rx="3" fill="#C9A227"><title>${fmtDay(d)}: ${ar(v)} ولد حضروا الفجر</title></rect>`;
+    const every = n <= 10 ? 2 : n <= 31 ? 7 : n <= 92 ? 14 : 60;
+    if ((n - 1 - i) % every === 0) g += `<text x="${x + bw / 2}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#6B7A90" font-family="Cairo">${fmtDay(d)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
 
 /* ===== الرسم ===== */
 function chartSVG(){
@@ -223,6 +272,7 @@ function render(){
   const k = (path, extra) => { const [ic, lbl, hint, c] = EV[path]; return `<div class="kpi" style="--c:${c}"><div class="ic">${ic}</div><b>${ar(sumPath(path))}</b><span>${lbl}</span><small>${hint}</small></div>`; };
   const funnel = [['event/new-device', 'فتحوا التطبيق'], ['event/started-real', 'بدأوا فعلياً'], ['event/kid-added', 'أضافوا أولاداً'], ['event/attendance-saved', 'سجّلوا حضوراً'], ['event/notify-sent', 'أرسلوا بشارات']];
   const fmax = Math.max(1, ...funnel.map(f => sumPath(f[0])));
+  const ks = kidsStats();
   $('#main').innerHTML = `
     <section class="kpis">
       <div class="kpi" style="--c:#C9A227"><div class="ic">🕌</div><b>${ar(ms.length)}</b><span>مساجد عرّفت بنفسها</span><small>من ضغط «عرّفنا بمسجدك»</small></div>
@@ -230,10 +280,20 @@ function render(){
       ${k('event/started-real')}${k('event/kid-added')}${k('event/notify-sent')}${k('event/installed')}
     </section>
 
+    <div class="card"><h2>الأولاد والحضور</h2>
+      <p class="lead">أرقام حقيقية تصل مع كل حفظ حضور (أعداد فقط، بلا أسماء). تبدأ من أجهزة حدّثت التطبيق.</p>
+      ${ks.days.length ? `<section class="kpis" style="margin:0 0 12px">
+        <div class="kpi" style="--c:#13315C"><div class="ic">👦</div><b>${ar(ks.maxK)}</b><span>ولد في المساجد</span><small>أعلى مجموع في يوم واحد</small></div>
+        <div class="kpi" style="--c:#C9A227"><div class="ic">🌅</div><b>${ar(ks.lastP)}</b><span>حضروا آخر فجر</span><small>${fmtDay(ks.last)}</small></div>
+        <div class="kpi" style="--c:#14B8A6"><div class="ic">📈</div><b>${ar(ks.avgP)}</b><span>متوسط الحضور اليومي</span><small>في الفترة المختارة</small></div>
+        <div class="kpi" style="--c:#0F8F80"><div class="ic">🕋</div><b>${ar(ks.sumP)}</b><span>مجموع صلوات فجر</span><small>حضور مسجّل في الفترة</small></div>
+      </section>${kidsChart(ks)}` : `<div class="empty">لا توجد أرقام بعد — تظهر بعد أول حفظ حضور من جهاز حدّث التطبيق.</div>`}
+    </div>
+
     <div class="card"><h2>المساجد التي عرّفت بنفسها</h2>
       <p class="lead">الأحدث أولاً. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
-      ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الأولاد</th><th>آخر تحديث</th><th></th></tr></thead><tbody>
-        ${ms.map(m => `<tr><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td><span class="pill ${m.kids === '٠' ? 'g' : ''}">${esc(m.kids)}</span></td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
+      ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الأولاد</th><th>آخر فجر</th><th>شهادات</th><th>آخر تحديث</th><th></th></tr></thead><tbody>
+        ${ms.map(m => `<tr><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">لم يعرّف أي مسجد بنفسه في هذه الفترة بعد.</div>`}
     </div>
 
