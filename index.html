@@ -2319,22 +2319,102 @@ function badgesForm(){
   const g = curGrp();
   openModal(`<h3>🪪 وسامات QR للأولاد</h3>
     <p class="msg">لكل ولد وسام عليه اسمه ورقمه وكود QR. يعلّقه على صدره، والمشرف يمسحه بالكاميرا عند الحضور.</p>
-    <div class="ipreview"><div>العدد: <b>${ar(sk.length)}</b> وسام${g !== 'all' ? ` — مجموعة «${esc(grpName(g))}»` : ''}</div><small>١٢ وسام في كل صفحة A4 — اطبعها على ورق مقوّى وقصّها.</small></div>
+    <div class="ipreview"><div>العدد: <b>${ar(sk.length)}</b> وسام${g !== 'all' ? ` — مجموعة «${esc(grpName(g))}»` : ''}</div><small>ملف PDF فيه ١٢ وسام بكل صفحة A4 — احفظه أو أرسله للطباعة، واطبعه على ورق مقوّى وقصّه.</small></div>
     <p class="nt-note">🔒 الكود يحمل رمز مسجدكم ورقم الولد فقط، بلا اسم ولا أي بيانات. ولا يعمل إلا على تطبيق مسجدكم.</p>
-    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="bd-print">${IC.print} طباعة الوسامات</button></div>`);
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="bd-print">📄 تجهيز ملف الوسامات (PDF)</button></div>`);
   $('#bd-print').addEventListener('click', async () => {
-    try { await loadLib('qrcode.min.js', 'qrcode'); } catch(e){ return toast(e.message, 'err'); }
-    const cards = sk.slice().sort((a, b) => a.no - b.no).map(k => `<div class="bdg">
-      <div class="bdg-top"><span class="bdg-brand">رجال الفجر</span><span class="bdg-m">${esc(MQ())}</span></div>
-      <div class="bdg-qr">${qrSVG(qrPayload(k))}</div>
-      <div class="bdg-nm">${esc(k.name)}</div>
-      <div class="bdg-no">رقم <b>${ar(k.no)}</b>${k.group ? ` · ${esc(grpName(k.group))}` : ''}</div></div>`).join('');
-    $('#print-area').innerHTML = `<div class="bdg-grid">${cards}</div>`;
-    closeModal(); track('event/badges-print', 'طباعة وسامات QR');
-    const doPrint = () => { try { window.print(); } catch(e){ toast('تعذّر فتح نافذة الطباعة', 'err'); } };
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(doPrint, 300)); else setTimeout(doPrint, 500);
+    const btn = $('#bd-print'); btn.disabled = true;
+    const list = sk.slice().sort((a, b) => a.no - b.no);
+    try {
+      const blob = await badgesPDF(list, (d, t) => { btn.textContent = `⏳ تجهيز الصفحة ${ar(d)} من ${ar(t)}…`; });
+      track('event/badges-print', 'طباعة وسامات QR');
+      offerFile(blob, `wisamat-rijal-alfajr-${list.length}.pdf`, 'ملف الوسامات');
+    } catch(e){ btn.disabled = false; btn.textContent = 'تجهيز ملف الوسامات'; toast(e.message || 'تعذّر تجهيز الملف', 'err'); }
   });
 }
+/* ---------- ملف PDF للوسامات (بديل الطباعة — يعمل على أندرويد وتطبيق APK والآيفون) ---------- */
+function pdfFromJpegs(jpegs, W, H){
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  const pw = 595.28, ph = 841.89, n = jpegs.length;
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const kids = jpegs.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  jpegs.forEach((url, i) => {
+    const p = 3 + i * 3, c = p + 1, im = p + 2;
+    const bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(p, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${c} 0 R >>`));
+    obj(c, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    obj(im, () => { push(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); push(bytes); push('\nendstream'); });
+  });
+  const total = 3 + n * 3, xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function rrect(x, X, Y, w, h, r){ x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function fitText(x, t, max, size, weight, fam){
+  let s = size; do { x.font = `${weight} ${s}px ${fam}`; if (x.measureText(t).width <= max) break; s -= 2; } while (s > 14);
+  return s;
+}
+function drawBadge(x, X, Y, w, h, k){
+  x.save();
+  rrect(x, X, Y, w, h, 26); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 9; x.strokeStyle = '#C9A227'; x.stroke();
+  const pad = 18, bandH = h * .2;
+  rrect(x, X + pad, Y + pad, w - pad * 2, bandH, 14); x.fillStyle = '#0B1A33'; x.fill();
+  x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#E9C25A'; fitText(x, 'رجال الفجر', w - pad * 4, 46, 700, '"Aref Ruqaa", serif'); x.fillText('رجال الفجر', X + w / 2, Y + pad + bandH * .4);
+  x.fillStyle = '#fff'; fitText(x, MQ(), w - pad * 4, 22, 700, 'Cairo, sans-serif'); x.fillText(MQ(), X + w / 2, Y + pad + bandH * .8);
+  // QR
+  const q = window.qrcode(0, 'M'); q.addData(qrPayload(k)); q.make();
+  const n = q.getModuleCount(), qs = Math.min(w * .62, h * .46), cell = Math.floor(qs / (n + 4)), qw = cell * (n + 4);
+  const qx = Math.round(X + (w - qw) / 2), qy = Math.round(Y + pad + bandH + 14);
+  x.fillStyle = '#fff'; x.fillRect(qx, qy, qw, qw); x.fillStyle = '#0B1A33';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(qx + (c + 2) * cell, qy + (r + 2) * cell, cell, cell);
+  // الاسم والرقم
+  const ny = qy + qw + (Y + h - pad - (qy + qw)) * .38;
+  x.fillStyle = '#0B1A33'; fitText(x, k.name, w - pad * 3, 40, 900, 'Cairo, sans-serif'); x.fillText(k.name, X + w / 2, ny);
+  const sub = `رقم ${ar(k.no)}${k.group ? ' · ' + grpName(k.group) : ''}`;
+  x.fillStyle = '#6b5a1e'; fitText(x, sub, w - pad * 3, 28, 700, 'Cairo, sans-serif'); x.fillText(sub, X + w / 2, ny + (Y + h - pad - ny) * .62);
+  x.restore();
+}
+async function badgesPDF(list, onProgress){
+  await loadLib('qrcode.min.js', 'qrcode');
+  try { await Promise.all([document.fonts.load('900 40px Cairo'), document.fonts.load('700 40px Cairo'), document.fonts.load('700 40px "Aref Ruqaa"')]); } catch(e){}
+  const W = 1240, H = 1754, cols = 3, rows = 4, mx = 60, my = 70, gx = 30, gy = 34;
+  const cw = (W - mx * 2 - gx * (cols - 1)) / cols, ch = (H - my * 2 - gy * (rows - 1)) / rows;
+  const jpegs = [];
+  for (let p = 0; p < list.length; p += cols * rows){
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    list.slice(p, p + cols * rows).forEach((k, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      drawBadge(x, W - mx - (col + 1) * cw - col * gx, my + row * (ch + gy), cw, ch, k);
+    });
+    jpegs.push(c.toDataURL('image/jpeg', .9));
+    if (onProgress) onProgress(jpegs.length, Math.ceil(list.length / (cols * rows)));
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return pdfFromJpegs(jpegs, W, H);
+}
+function offerFile(blob, name, title){
+  const file = new File([blob], name, { type: blob.type });
+  const url = URL.createObjectURL(blob);
+  const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+  openModal(`<h3>✅ ${esc(title)} جاهز</h3>
+    <p class="msg">ملف PDF جاهز للطباعة: احفظه على جوالك، أو أرسله على واتساب لأي مكتبة أو كمبيوتر فيه طابعة، أو اطبعه مباشرة من تطبيق الطابعة.</p>
+    ${canShare ? `<button class="btn-gold" id="of-share">📤 مشاركة / حفظ الملف</button>` : ''}
+    <a class="${canShare ? 'btn-ghost' : 'btn-gold'}" id="of-dl" href="${url}" download="${esc(name)}" style="display:block;text-align:center;text-decoration:none;margin-top:10px">⬇️ تنزيل الملف</a>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إغلاق</button></div>`);
+  const sh = $('#of-share');
+  if (sh) sh.addEventListener('click', async () => { try { await navigator.share({ files: [file], title }); } catch(e){ if (e && e.name !== 'AbortError') toast('استخدم «تنزيل الملف»', 'err'); } });
+  $('#of-dl').addEventListener('click', () => track('event/badges-pdf-download', 'تنزيل ملف الوسامات'));
+}
+
 /* ---------- وضع المسح ---------- */
 let SCAN = null;
 async function scanMode(){
