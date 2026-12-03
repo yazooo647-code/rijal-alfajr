@@ -1,5 +1,5 @@
 // خدمة العمل بدون إنترنت: تحفظ ملفات التطبيق والخطوط على الجهاز
-const CACHE = 'rijal-alfajr-v26';
+const CACHE = 'rijal-alfajr-v27';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

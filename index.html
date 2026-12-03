@@ -459,6 +459,7 @@ input{font-family:inherit}
 .icol.on .irole{border-color:var(--gold)}
 .ino{display:inline-block;min-width:26px;padding:0 6px;border-radius:8px;background:var(--gold-bg);color:#6b5a1e;font-size:12.5px;text-align:center}
 .iph{font-size:12px;color:var(--muted)}
+.ipreview .iwarn{color:#9a5b00;margin-top:4px}
 .icol em{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13px;color:#2a1f02;background:var(--gold-grad)}
 .icheck{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px;font-weight:800}
 .icheck input{width:20px;height:20px;accent-color:var(--teal)}
@@ -2325,7 +2326,8 @@ function importForm(){
 }
 /* أدوار الأعمدة */
 const IMP_ROLES = [['', 'تجاهل'], ['name', 'الاسم'], ['last', 'الكنية / اسم العائلة'], ['phone', 'جوال ولي الأمر'], ['no', 'رقم الولد']];
-const isPhoneish = x => { const d = latinDigits(String(x || '')).replace(/[\s\-()+.]/g, ''); return /^\d{9,15}$/.test(d); };
+/* رقم جوال: بلا حروف، و٧–١٥ خانة بعد حذف المسافات والشرطات وعلامات الاتجاه المخفية (تأتي من النسخ من واتساب) */
+const isPhoneish = x => { const t = latinDigits(String(x || '')); if (/[A-Za-zء-ي]/.test(t)) return false; const d = t.replace(/\D/g, ''); return d.length >= 7 && d.length <= 15; };
 const isSmallInt = x => /^\d{1,4}$/.test(latinDigits(String(x || '')).trim());
 function importMap(rows){
   rows = rows.slice(0, 1001);
@@ -2337,13 +2339,13 @@ function importMap(rows){
   const roles = Array(ncol).fill('');
   const take = (i, r) => { if (i >= 0 && i < ncol && !roles[i] && !roles.includes(r)) roles[i] = r; };
   if (header){
-    h.forEach((x, i) => { if (/جوال|هاتف|موبايل|phone|mobile|واتس|تواصل|ولي|اهل|الاب|الام/.test(x) && share(i, isPhoneish) >= .5) take(i, 'phone'); });
+    h.forEach((x, i) => { if (/جوال|هاتف|تلفون|تليفون|موبايل|خلوي|phone|mobile|tel|واتس|تواصل|ولي|اهل|الاب|الام/.test(x) && share(i, isPhoneish) >= .3) take(i, 'phone'); });
     h.forEach((x, i) => { if (/كنيه|عائله|اسره|لقب|family|last|surname/.test(x)) take(i, 'last'); });
     h.forEach((x, i) => { if (/اسم|name|طالب|ولد|طفل/.test(x) && !/اب|اسره|عائله|كنيه|ولي|ام\b/.test(x) && share(i, v => /[ء-ي]{2,}|[a-z]{2,}/i.test(v)) >= .5) take(i, 'name'); });
     h.forEach((x, i) => { if (/^(م|#|no|ت|رقم|الرقم|تسلسل|التسلسل|رقم الولد|رقم الطالب|رقم الطفل|الرقم التسلسلي)$/.test(x) && share(i, isSmallInt) >= .8) take(i, 'no'); });
   }
   if (!roles.includes('name')){ let best = 0, bi = -1; for (let i = 0; i < ncol; i++){ if (roles[i]) continue; const s = share(i, v => /[ء-ي]{2,}/.test(v) && !isPhoneish(v)); if (s > best){ best = s; bi = i; } } take(bi, 'name'); }
-  if (!roles.includes('phone')) for (let i = 0; i < ncol; i++) if (!roles[i] && share(i, isPhoneish) >= .6){ take(i, 'phone'); break; }
+  if (!roles.includes('phone')) for (let i = 0; i < ncol; i++) if (!roles[i] && share(i, isPhoneish) >= .5 && share(i, isSmallInt) < .5){ take(i, 'phone'); break; }
   // الاسم كلمة واحدة وبجانبه عمود نصي آخر ← غالباً الكنية
   const iN = roles.indexOf('name');
   if (iN >= 0 && !roles.includes('last') && share(iN, v => !/\s/.test(String(v).trim())) >= .7)
@@ -2361,7 +2363,7 @@ function importList(){
   const m = UI.imp, out = [], seen = new Set(S.kids.map(k => normAr(k.name)));
   const ix = r => m.roles.indexOf(r);
   const iN = ix('name'), iL = ix('last'), iP = ix('phone'), iNo = ix('no');
-  let dup = 0;
+  let dup = 0, badPh = 0;
   if (iN < 0) return { out, dup };
   const cell = (r, i) => i < 0 ? '' : String(r[i] == null ? '' : r[i]).replace(/\s+/g, ' ').trim();
   for (const r of (m.header ? m.rows.slice(1) : m.rows)){
@@ -2370,7 +2372,8 @@ function importList(){
     if (name.length < 2 || /^[\d٠-٩.\s+\-()]+$/.test(name)) continue;
     const key = normAr(name); if (seen.has(key)){ dup++; continue; } seen.add(key);
     let phone = iP >= 0 ? normPhone(cell(r, iP)) : '';
-    if (phone && !phoneOK(phone)) phone = '';
+    if (/e\+?\d/i.test(cell(r, iP))) { badPh++; phone = ''; }
+    if (phone && !phoneOK(phone)){ badPh++; phone = ''; }
     const n = iNo >= 0 ? parseInt(latinDigits(cell(r, iNo)), 10) : NaN;
     out.push({ name, phone, no: n > 0 && n < 100000 ? n : null });
     if (out.length >= 500) break;
@@ -2380,10 +2383,10 @@ function importList(){
   out.forEach(x => { if (x.no != null){ if (used.has(x.no)){ clash++; x.no = null; } else used.add(x.no); } });
   let nx = Math.max(nextNo(), ...out.map(x => (x.no || 0) + 1));
   out.forEach(x => { if (x.no == null){ while (used.has(nx)) nx++; x.no = nx; used.add(nx); x.auto = iNo >= 0; } });
-  return { out, dup, clash };
+  return { out, dup, clash, badPh, noPhone: iP < 0 };
 }
 function renderImport(){
-  const m = UI.imp, { out, dup, clash } = importList();
+  const m = UI.imp, { out, dup, clash, badPh, noPhone } = importList();
   const hdr = i => m.header ? String(m.rows[0][i] || '').trim() || 'عمود ' + ar(i + 1) : 'عمود ' + ar(i + 1);
   const smp = i => String(((m.header ? m.rows[1] : m.rows[0]) || [])[i] || '').trim();
   const opt = (v, l, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
@@ -2395,7 +2398,7 @@ function renderImport(){
     <div class="icols">${cols}</div>
     <label class="icheck"><input type="checkbox" id="imp-h" ${m.header ? 'checked' : ''}> الصف الأول عناوين</label>
     ${S.groups.length ? `<div class="field"><label for="imp-g">إضافة إلى مجموعة</label><select id="imp-g">${opt('', 'بدون مجموعة', !m.grp)}${S.groups.map(g => opt(g.id, g.name, m.grp === g.id)).join('')}</select></div>` : ''}
-    <div class="ipreview">${out.length ? `<small>هكذا ستُحفظ:</small>${out.slice(0, 4).map(x => `<div><span class="ino">${ar(x.no)}</span> ${esc(x.name)}${x.phone ? ` <span dir="ltr" class="iph">+${esc(x.phone)}</span>` : ''}</div>`).join('')}<small>الأسماء الجديدة: ${ar(out.length)}${dup ? ` · مكرّر تم تجاهله: ${ar(dup)}` : ''}</small>${hasNo && clash ? `<small>تنبيه: بعض الأرقام مستخدمة لأولاد سابقين، فأُعطيت أرقاماً جديدة (${ar(clash)})</small>` : ''}` : '<small>اختر عمود الاسم لتظهر المعاينة.</small>'}</div>
+    <div class="ipreview">${out.length ? `<small>هكذا ستُحفظ:</small>${out.slice(0, 4).map(x => `<div><span class="ino">${ar(x.no)}</span> ${esc(x.name)}${x.phone ? ` <span dir="ltr" class="iph">+${esc(x.phone)}</span>` : ''}</div>`).join('')}<small>الأسماء الجديدة: ${ar(out.length)}${dup ? ` · مكرّر تم تجاهله: ${ar(dup)}` : ''}</small>${hasNo && clash ? `<small>تنبيه: بعض الأرقام مستخدمة لأولاد سابقين، فأُعطيت أرقاماً جديدة (${ar(clash)})</small>` : ''}${out.length && noPhone ? `<small class="iwarn">📱 لم نحدّد عمود جوال ولي الأمر — إذا كان في الملف، اختر «جوال ولي الأمر» تحت عموده.</small>` : ''}${badPh ? `<small class="iwarn">⚠️ ${ar(badPh)} رقم جوال غير صحيح لم يُحفظ${'' }</small>` : ''}` : '<small>اختر عمود الاسم لتظهر المعاينة.</small>'}</div>
     <div class="row"><button class="btn-ghost" data-act="imp-again">ملف آخر</button><button class="btn-gold" data-act="imp-add" ${out.length ? '' : 'disabled'}>أضف الأسماء (${ar(out.length)})</button></div>`);
   $('#imp-h').addEventListener('change', e => { m.header = e.target.checked; renderImport(); });
   document.querySelectorAll('.irole').forEach(s => s.addEventListener('change', e => importCol(+e.target.dataset.c, e.target.value)));
