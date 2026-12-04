@@ -1099,6 +1099,7 @@ function vAttendance(){
   ${dayCounter()}
   ${campaignBanner()}
   ${pushBanner()}
+  ${backupBanner()}
   ${appBanner()}
   ${S.demo ? `<div class="demo-banner"><span>✨ تشاهد بيانات تجريبية للتعرّف على التطبيق</span><button data-act="clear-demo">مسح البيانات التجريبية</button></div>` : ''}
   <div class="sec-head"><h2>الأولاد</h2><div class="sec-actions">
@@ -1648,6 +1649,7 @@ document.addEventListener('click', async e => {
       case 'migrate': closeModal(); migrateOut(); break;
       case 'migrate-in': closeModal(); migrateIn(); break;
       case 'to-app': toApp(); break;
+      case 'bk-share': closeModal(); backupShare(); break;
       case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
@@ -1860,6 +1862,8 @@ function openSettings(){
       ${pushAvailable() ? `<button class="btn-ghost" data-act="push-on">🔔 ${pushState() === 'on' ? 'التنبيهات مفعّلة ✓' : pushState() === 'blocked' ? 'التنبيهات محظورة — فعّلها من إعدادات الجوال' : 'تفعيل التنبيهات'}</button>` : ''}
       <button class="btn-ghost" data-act="register">🤍 ${S.registered ? 'تحديث بيانات مسجدك لدينا' : 'عرّفنا بمسجدك'}</button>
       ${IS_OLD ? '<button class="btn-gold" data-act="migrate">🚚 نقل بياناتي للرابط الجديد</button>' : '<button class="btn-ghost" data-act="migrate-in">📥 استيراد من الرابط القديم</button>'}
+      <button class="btn-gold" data-act="bk-share">📤 نسخة احتياطية على واتساب</button>
+      <div class="nt-note" style="margin:-2px 0 8px;text-align:center">${bkAgo()} · بيذكّرك التطبيق كل يومين</div>
       <button class="btn-ghost" id="st-export">⬇️ تصدير نسخة احتياطية</button>
       <button class="btn-ghost" id="st-import">⬆️ استيراد نسخة احتياطية</button>
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
@@ -1888,6 +1892,7 @@ function openSettings(){
   let bc = S.broadcast !== false;
   $('#st-bc').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; bc = b.dataset.b === '1'; $('#st-bc').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#st-export').addEventListener('click', () => {
+    lsSet(bkKey(), Date.now());
     try {
       const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -2004,6 +2009,56 @@ function migrateIn(){
     try { const d = await unpackState($('#mg-code').value); closeModal(); await importState(d); }
     catch(e){ toast(e.message || 'رمز النقل غير صحيح', 'err'); }
   });
+}
+/* ---------- نسخة احتياطية كل يومين على واتساب ----------
+   الملف بيضل عند الشيخ (يبعته لحاله أو لمجموعة المسجد)، ولا يمر على أي خادم. */
+const BK_EVERY = 2 * 864e5;
+const bkKey = () => LS_KEY + '.lastBk';
+const bkLast = () => +lsGet(bkKey(), 0) || 0;
+const bkDue = () => !PREVIEW && hasReal() && S.kids.filter(k => !k.demo).length > 0 && Date.now() - bkLast() >= BK_EVERY;
+function bkFile(){
+  const safe = String(S.mosque || 'masjid').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40);
+  const name = `rijal-alfajr-${safe}-${todayKey()}.json`;
+  return new File([JSON.stringify(S)], name, { type: 'application/json' });
+}
+async function backupShare(){
+  const f = bkFile(), n = S.kids.filter(k => !k.demo).length;
+  const text = `📦 نسخة احتياطية لـ«رجال الفجر» — ${S.mosque || ''} (${ar(n)} ولد) بتاريخ ${todayKey()}\nاحتفظ بهالملف. إذا ضاعت البيانات: التطبيق ← الإعدادات ← استيراد نسخة احتياطية.`;
+  let done = false;
+  try {
+    let file = f;
+    if (navigator.canShare && !navigator.canShare({ files: [file] })) file = new File([await f.text()], f.name, { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: 'نسخة احتياطية — رجال الفجر', text }); done = true; }
+  } catch(e){ if (e && e.name === 'AbortError') return false; }
+  if (!done){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); done = true;
+  }
+  lsSet(bkKey(), Date.now()); track('event/backup-share', 'نسخة احتياطية');
+  toast('تم حفظ النسخة الاحتياطية ✓'); render(); return true;
+}
+function bkAgo(){
+  const t = bkLast(); if (!t) return 'ما في نسخة لسا';
+  const d = Math.floor((Date.now() - t) / 864e5);
+  return d <= 0 ? 'آخر نسخة: اليوم' : d === 1 ? 'آخر نسخة: مبارح' : `آخر نسخة: قبل ${ar(d)} أيام`;
+}
+function backupBanner(){
+  if (!bkDue()) return '';
+  return `<div class="alert-banner" style="background:#EAF7F4;border-color:rgba(14,159,143,.45);color:#0E5E5A"><span>📦 صار وقت <b>النسخة الاحتياطية</b> — ابعتها لحالك على واتساب مشان بيانات أولادك ما تروح أبداً.</span><button data-act="bk-share" style="background:#0E9F8F">احفظ</button></div>`;
+}
+function backupPrompt(){
+  if (!bkDue() || $('#modal-root').classList.contains('open')) return;
+  if (lsGet(LS_KEY + '.bkAsk', '') === todayKey()) return;
+  lsSet(LS_KEY + '.bkAsk', todayKey());
+  openModal(`<h3>📦 نسخة احتياطية لبيانات مسجدك</h3>
+    <p class="msg">كل يومين منحفظ نسخة من أسماء الأولاد وحضورهم، مشان إذا ضاع الجوال أو انمسحت البيانات ترجعها بكبسة.</p>
+    <div class="steps-app">
+      <div><b>١</b><span>اضغط «ابعت النسخة على واتساب».</span></div>
+      <div><b>٢</b><span>اختار واتساب، وابعتها <b>لحالك</b> (رقمك) أو لمجموعة المسجد.</span></div>
+      <div><b>٣</b><span>إذا ضاعت البيانات: الإعدادات ← «استيراد نسخة احتياطية» واختار آخر ملف.</span></div>
+    </div>
+    <p class="nt-note">🔒 الملف بيضل عندك أنت، وما بيوصل لأي حدا غير يلي بتبعتله.</p>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" data-act="bk-share">📤 ابعت النسخة على واتساب</button></div>`);
 }
 /* ---------- الانتقال من الرابط إلى تطبيق أندرويد بدون ما يضيع شي ----------
    الرابط: شريط «انقل للتطبيق» يجهّز رمز نقل لكل البيانات وينسخه، ويفتح صفحة التحميل. لا يُحذف شيء من الرابط.
@@ -2850,6 +2905,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
     setTimeout(async () => { try { await importState(await unpackState(code)); } catch(e){ toast(e.message || 'تعذّر نقل البيانات', 'err'); } }, 700);
   }
   setTimeout(trackLaunch, 1500);
+  setTimeout(backupPrompt, 6000);
   setTimeout(checkAnnounce, 2500);   // على الرابطين (القديم ينتظر إغلاق رسالة النقل أولاً)
   initPush();
   // فتح نافذة «عرّفنا بمسجدك» مباشرة عند الضغط على إشعار يحمل ?register=1
