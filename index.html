@@ -288,6 +288,7 @@ input{font-family:inherit}
 .trust span{display:block;font-size:12px;color:var(--muted);font-weight:700;line-height:1.5}
 .trust .ta{margin-inline-start:auto;color:#0F8F80;font-weight:900;font-size:16px;flex:none}
 .steps-app{display:grid;gap:8px;margin:6px 0 14px}.steps-app div{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;line-height:1.7}.steps-app>div>b{flex:0 0 26px;height:26px;border-radius:50%;background:var(--gold-bg);color:#6b5a1e;display:flex;align-items:center;justify-content:center}
+@keyframes rfpulse{0%,100%{box-shadow:0 0 0 0 rgba(201,162,39,.55)}50%{box-shadow:0 0 0 10px rgba(201,162,39,0)}}.btn-gold.pulse{animation:rfpulse 1.6s ease-in-out infinite}
 .nt-note{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted);line-height:1.8;background:var(--bg);border-radius:12px;padding:10px 12px}
 .day-list{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:55vh;overflow:auto}
 .day-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:13px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px;text-align:right;width:100%}
@@ -1315,7 +1316,28 @@ function emptyKids(){
     <button class="btn-gold" style="margin-top:14px" data-act="add-kid">${IC.plus} إضافة أول ولد</button></div>`;
 }
 /** تحديث العدّادات وزر الحفظ بدون إعادة رسم كامل (أسرع عند التعليم) */
+/* حفظ التفقّد غير المحفوظ فوراً، حتى لو سكّر الشيخ التطبيق قبل «احفظ الحضور» */
+const DRAFT_KEY = () => LS_KEY + '.draft';
+function persistDraft(){
+  try {
+    if (UI.dirty && UI.draft && UI.draftDate) localStorage.setItem(DRAFT_KEY(), JSON.stringify({ date: UI.draftDate, ids: [...UI.draft], at: Date.now() }));
+    else localStorage.removeItem(DRAFT_KEY());
+  } catch(e){}
+}
+function restoreDraft(){
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY()) || 'null');
+    if (!d || !d.date || !Array.isArray(d.ids)) return 0;
+    const ids = d.ids.filter(id => getKid(id));
+    const saved = new Set(S.att[d.date] || []);
+    const same = ids.length === saved.size && ids.every(id => saved.has(id));
+    if (same || (!ids.length && !S.att[d.date])){ localStorage.removeItem(DRAFT_KEY()); return 0; }
+    UI.viewDate = d.date; UI.draft = new Set(ids); UI.draftDate = d.date; UI.dirty = true; UI.tab = 'att';
+    return ids.length;
+  } catch(e){ return 0; }
+}
 function updateAttUI(){
+  persistDraft();
   const sk = scopeKids();
   const total = sk.length;
   const pres = S.kids.filter(k => UI.draft.has(k.id)).length;
@@ -1332,7 +1354,7 @@ function updateAttUI(){
       ? `<div class="saved-row"><div class="btn-saved">${IC.check} الحضور محفوظ</div><button class="btn-teal" data-act="notify">${IC.wa} ${left ? 'بشارة الأهل (' + ar(left) + ')' : 'أُرسلت البشارات ✓'}</button></div>`
       : `<div class="btn-saved">${IC.check} تم حفظ حضور هذا اليوم — يمكنك التعديل في أي وقت</div>`;
   } else {
-    bar.innerHTML = `<button class="btn-gold" data-act="save-att">${IC.check} تم تسجيل الحضور ${pres ? '(' + ar(pres) + ')' : ''}</button>`;
+    bar.innerHTML = `<button class="btn-gold${UI.dirty ? ' pulse' : ''}" data-act="save-att">💾 احفظ الحضور ${pres ? '(' + ar(pres) + ')' : ''}</button>`;
   }
   renderTabs();
 }
@@ -1634,7 +1656,7 @@ function saveAttendance(){
   S.att[date] = arr;
   const newCerts = syncAchievements();
   if (!save()){ S = JSON.parse(backup); return; }
-  UI.dirty = false;
+  UI.dirty = false; persistDraft();
   render();
   toast(`تم حفظ الحضور ✓ ${ar(arr.length)} من ${ar(S.kids.length)}`);
   const hasPh = arr.some(id => { const k = getKid(id); return k && phoneOK(normPhone(k.phone)); });
@@ -2723,7 +2745,7 @@ function onScan(txt){
   const k = S.kids.find(x => x.no === +m[2]);
   if (!k){ beep(false); return scanFlash('bad', `الرقم ${ar(+m[2])} غير موجود في القائمة`); }
   if (UI.draft.has(k.id)){ beep(true); return scanFlash('dup', `${k.name} — مسجّل مسبقاً ✓`); }
-  UI.draft.add(k.id); UI.dirty = true;
+  UI.draft.add(k.id); UI.dirty = true; persistDraft();
   beep(true); if (navigator.vibrate) navigator.vibrate(35);
   scanFlash('ok', `✓ ${k.name} (${ar(k.no)})`);
   SCAN.recent.unshift(k); SCAN.recent = SCAN.recent.slice(0, 6);
@@ -2742,7 +2764,8 @@ function endScan(){
   stopScan(); closeModal(); render();
   if (UI.dirty) toast('اضغط «حفظ الحضور» لتثبيت التفقّد ✓');
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && SCAN) endScan(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
+window.addEventListener('pagehide', persistDraft);
 
 document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) track('event/privacy-open'); });
 (function init(){
@@ -2774,7 +2797,11 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
     navigator.serviceWorker.register('sw.js').catch(err => console.warn('تعذّر تفعيل العمل بدون إنترنت:', err));
   }
+  const restored = restoreDraft();
   render();
+  if (restored) setTimeout(() => openModal(`<h3>📝 عندك تفقّد ما انحفظ</h3>
+    <p class="msg">سجّلت حضور <b>${ar(restored)}</b> ${restored > 2 && restored < 11 ? 'أولاد' : 'ولد'} ${UI.viewDate === todayKey() ? 'اليوم' : 'يوم ' + esc(weekdayName(UI.viewDate))} وسكّرت التطبيق قبل الحفظ.. رجّعناهم لك، ما راح شي 🤍</p>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" id="dr-save">💾 احفظ الحضور الآن</button></div>`) || ($('#dr-save') && $('#dr-save').addEventListener('click', () => { closeModal(); saveAttendance(); })), 500);
   if (IS_TWA && !hasReal() && lsGet('rijalAlFajr.twaAsked', '') !== '1' && !location.hash.startsWith('#import=')){ S.imamAsked = true; save(); setTimeout(twaWelcome, 600); }
   else if (firstRun || !S.imam && !S.imamAsked){ S.imamAsked = true; save(); setTimeout(() => imamForm(true), 500); }
 })();
