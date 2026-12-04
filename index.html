@@ -2778,6 +2778,10 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
 (function init(){
   S = load();
   let firstRun = false;
+  // حماية: إذا في بيانات محفوظة ما قدرنا نقرأها، ما نكتب فوقها أبداً — نحفظ نسخة إنقاذ أولاً
+  try { const raw0 = localStorage.getItem(LS_KEY); if (!S && raw0) localStorage.setItem(LS_KEY + '.rescue-' + Date.now(), raw0); } catch(e){}
+  // نطلب من المتصفح يعتبر بيانات التطبيق دائمة وما يمسحها لما تقل مساحة الجوال
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch(e){}
   if (!S){
     S = defaultState();
     seedDemo();
