@@ -1213,6 +1213,8 @@ async function checkAnnounce(){
     // شروط الاستخدام الفعلي: عدد أولاد أدنى، وحفظ حضور يوم واحد على الأقل
     if (a.minKids && S.kids.length < a.minKids) return;
     if (a.requireAttendance && !Object.keys(S.att).length) return;
+    // رسالة لمستخدمي الرابط على أندرويد فقط (ليست داخل التطبيق ولا على الآيفون)
+    if (a.androidWeb && (!IS_ANDROID || IS_TWA || !hasReal())) return;
     const seen = lsGet('rijalAlFajr.ann', []);
     if (seen.includes(a.id)) return;
     if (a.cta === 'register' && S.registered && !a.includeRegistered) return;
@@ -1228,7 +1230,9 @@ async function checkAnnounce(){
     annTrack(a.id, 'shown');
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
       <p class="msg" style="white-space:pre-line">${esc(a.body || '')}</p>
-      <div class="row">${a.cta === 'register'
+      <div class="row">${a.cta === 'to-app'
+        ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" id="ann-toapp">📲 انقل بياناتي للتطبيق</button>`
+        : a.cta === 'register'
         ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" data-act="register">🤍 عرّفنا بمسجدك</button>`
         : req ? `<a class="btn-gold" id="ann-req" style="text-decoration:none;width:100%" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : (a.link && /^https:\/\//i.test(a.link)) ? `<button class="btn-ghost" data-act="modal-close">إغلاق</button><a class="btn-gold" style="text-decoration:none" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
@@ -1245,6 +1249,7 @@ async function checkAnnounce(){
       });
     } else {
       UI.annOpen = a.id;
+      const ta = $('#ann-toapp'); if (ta) ta.addEventListener('click', () => { annTrack(a.id, 'click'); UI.annOpen = null; closeModal(); setTimeout(toApp, 250); });
       document.querySelectorAll('#modal-root a.btn-gold[href]').forEach(l => l.addEventListener('click', () => { if (UI.annOpen){ annTrack(UI.annOpen, 'click'); UI.annOpen = null; } }));
       const rg = document.querySelector('#modal-root [data-act="register"]'); if (rg) rg.addEventListener('click', () => { if (UI.annOpen){ annTrack(UI.annOpen, 'register'); UI.annOpen = null; } });
     }
