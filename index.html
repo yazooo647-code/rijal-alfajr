@@ -741,6 +741,7 @@ let storageOK = true;
 function load(){
   try {
     const raw = localStorage.getItem(LS_KEY);
+    lastRaw = raw;
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.kids) || typeof s.att !== 'object') throw new Error('بيانات تالفة');
@@ -751,8 +752,55 @@ function load(){
     return null;
   }
 }
+/* ---------- منع ضياع البيانات لما يكون التطبيق مفتوح بمكانين (التطبيق المنزّل + تبويب بالمتصفح) ----------
+   كل نسخة مفتوحة بتحتفظ بالبيانات بذاكرتها. قبل أي حفظ نتأكد إنه ما في نسخة تانية حفظت بعدنا،
+   وإذا في: ندمج تغييراتنا فوق تغييراتها (دمج ثلاثي) بدل ما نكتب فوقها. */
+let lastRaw = null;
+function merge3(base, theirs, mine){
+  const J = x => JSON.stringify(x === undefined ? null : x);
+  const out = Object.assign({}, theirs);
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(base)])){
+    if (k === 'kids' || k === 'att') continue;
+    if (J(mine[k]) !== J(base[k])) out[k] = mine[k];
+  }
+  // الأولاد: نطبّق إضافات/تعديلات/حذف هالنسخة فوق النسخة الأحدث
+  const bK = new Map((base.kids || []).map(x => [x.id, x])), mK = new Map((mine.kids || []).map(x => [x.id, x]));
+  let kids = (theirs.kids || []).filter(x => !(bK.has(x.id) && !mK.has(x.id)));
+  kids = kids.map(x => (mK.has(x.id) && J(mK.get(x.id)) !== J(bK.get(x.id))) ? mK.get(x.id) : x);
+  const have = new Set(kids.map(x => x.id));
+  for (const x of (mine.kids || [])) if (!bK.has(x.id) && !have.has(x.id)) kids.push(x);
+  // أرقام مكررة نادرة (ولدين انضافوا بنفس الوقت بمكانين): نعطي الثاني رقماً جديداً
+  const used = new Set(); let mx = kids.reduce((m, x) => Math.max(m, x.no || 0), 0);
+  kids.forEach(x => { if (used.has(x.no)) x.no = ++mx; used.add(x.no); });
+  out.kids = kids;
+  // الحضور: لكل يوم، إذا هالنسخة غيّرته نأخذ نسختها، وإلا الأحدث
+  const att = Object.assign({}, theirs.att || {});
+  for (const d of new Set([...Object.keys(mine.att || {}), ...Object.keys(base.att || {})])){
+    const mv = (mine.att || {})[d], bv = (base.att || {})[d];
+    if (J(mv) !== J(bv)){ if (mv === undefined) delete att[d]; else att[d] = mv; }
+  }
+  out.att = att;
+  return out;
+}
+function syncFromStorage(){
+  try {
+    const cur = localStorage.getItem(LS_KEY);
+    if (!cur || cur === lastRaw) return false;
+    const theirs = upgradeState(Object.assign(defaultState(), JSON.parse(cur)));
+    S = lastRaw ? upgradeState(merge3(JSON.parse(lastRaw), theirs, S)) : theirs;
+    lastRaw = cur;
+    return true;
+  } catch(e){ console.warn('تعذّرت مزامنة البيانات:', e); return false; }
+}
 function save(){
-  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); return true; }
+  try {
+    const cur = localStorage.getItem(LS_KEY);
+    if (lastRaw && cur && cur !== lastRaw){
+      try { S = upgradeState(merge3(JSON.parse(lastRaw), upgradeState(Object.assign(defaultState(), JSON.parse(cur))), S)); } catch(e){ console.warn('دمج:', e); }
+    }
+    const out = JSON.stringify(S);
+    localStorage.setItem(LS_KEY, out); lastRaw = out; return true;
+  }
   catch(e){
     console.error('خطأ في الحفظ:', e);
     toast('تعذّر الحفظ في ذاكرة المتصفح — تأكد من السماح بالتخزين', 'err');
@@ -1890,6 +1938,9 @@ document.addEventListener('visibilitychange', () => {
   setTimeout(checkAnnounce, 1500);
 });
 window.addEventListener('beforeunload', e => { if (UI.dirty){ e.preventDefault(); e.returnValue = ''; } });
+// نسخة تانية من التطبيق (تبويب أو التطبيق المنزّل) حفظت شي؟ نحدّث هون فوراً
+window.addEventListener('storage', e => { if (e.key === LS_KEY && S && syncFromStorage()){ if (!$('#modal-root').classList.contains('open')) render(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && syncFromStorage() && !$('#modal-root').classList.contains('open')) render(); });
 
 /* منع تكبير الشاشة (الآيفون يتجاهل user-scalable أحياناً) */
 ['gesturestart','gesturechange','gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
