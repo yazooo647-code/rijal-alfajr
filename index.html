@@ -287,6 +287,7 @@ input{font-family:inherit}
 .trust b{display:block;font-size:13.5px;font-weight:800;line-height:1.5}
 .trust span{display:block;font-size:12px;color:var(--muted);font-weight:700;line-height:1.5}
 .trust .ta{margin-inline-start:auto;color:#0F8F80;font-weight:900;font-size:16px;flex:none}
+.steps-app{display:grid;gap:8px;margin:6px 0 14px}.steps-app div{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;line-height:1.7}.steps-app>div>b{flex:0 0 26px;height:26px;border-radius:50%;background:var(--gold-bg);color:#6b5a1e;display:flex;align-items:center;justify-content:center}
 .nt-note{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted);line-height:1.8;background:var(--bg);border-radius:12px;padding:10px 12px}
 .day-list{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:55vh;overflow:auto}
 .day-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:13px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px;text-align:right;width:100%}
@@ -1044,6 +1045,7 @@ function vAttendance(){
   ${dayCounter()}
   ${campaignBanner()}
   ${pushBanner()}
+  ${appBanner()}
   ${S.demo ? `<div class="demo-banner"><span>✨ تشاهد بيانات تجريبية للتعرّف على التطبيق</span><button data-act="clear-demo">مسح البيانات التجريبية</button></div>` : ''}
   <div class="sec-head"><h2>الأولاد</h2><div class="sec-actions">
     ${sk.length ? `<button class="chip-btn" data-act="scan">📷 مسح QR</button><button class="chip-btn" data-act="all">الكل حاضر</button>` : ''}
@@ -1565,6 +1567,8 @@ document.addEventListener('click', async e => {
       case 'register': registerForm(); break;
       case 'migrate': closeModal(); migrateOut(); break;
       case 'migrate-in': closeModal(); migrateIn(); break;
+      case 'to-app': toApp(); break;
+      case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
       case 'export-vcf': exportContacts(); break;
@@ -1897,8 +1901,8 @@ async function migrateOut(){
 async function importState(d){
   const n = d.kids.filter(k => !k.demo).length;
   const msg = hasReal()
-    ? `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد) من الرابط القديم. سيتم استبدال البيانات الموجودة هنا بها. متابعة؟`
-    : `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد) من الرابط القديم. نستوردها الآن؟`;
+    ? `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد). سيتم استبدال البيانات الموجودة هنا بها. متابعة؟`
+    : `وصلت بيانات ${esc(d.mosque || 'مسجدك')} (${ar(n)} ولد). نستوردها الآن؟`;
   if (!(await confirmBox(msg, 'استيراد البيانات'))) return false;
   S = upgradeState(Object.assign(defaultState(), d, { imamAsked: true, migrated: todayKey() }));
   UI.draft = null; UI.kidId = null; UI.certKid = null;
@@ -1917,6 +1921,87 @@ function migrateIn(){
     catch(e){ toast(e.message || 'رمز النقل غير صحيح', 'err'); }
   });
 }
+/* ---------- الانتقال من الرابط إلى تطبيق أندرويد بدون ما يضيع شي ----------
+   الرابط: شريط «انقل للتطبيق» يجهّز رمز نقل لكل البيانات وينسخه، ويفتح صفحة التحميل. لا يُحذف شيء من الرابط.
+   التطبيق (TWA): إذا انفتح فاضي يسأل «جاي من الرابط؟» ويستورد الرمز أو ملف النسخة الاحتياطية. */
+const TWA_PKG = 'com.mzgolden.rijalalfajr';
+const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+const IS_TWA = (() => {
+  try {
+    if ((document.referrer || '').startsWith('android-app://' + TWA_PKG)) sessionStorage.setItem('rf.twa', '1');
+    return sessionStorage.getItem('rf.twa') === '1';
+  } catch(e){ return false; }
+})();
+function backupDownload(){
+  try {
+    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `rijal-alfajr-backup-${todayKey()}.json`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('تم تجهيز ملف النسخة الاحتياطية');
+  } catch(e){ toast('تعذّر التصدير', 'err'); }
+}
+function appBanner(){
+  if (PREVIEW || IS_TWA || !IS_ANDROID || !hasReal() || lsGet('rijalAlFajr.appLater', '') === todayKey()) return '';
+  return `<div class="alert-banner" style="background:#FFF8E6;border-color:rgba(201,162,39,.55);color:#6B5A1E"><span>📲 صار في <b>تطبيق أندرويد</b> لرجال الفجر — انقل بياناتك له بكبسة، وما بيروح شي.</span><button data-act="to-app">انقل</button><button data-act="app-later" aria-label="لاحقاً" style="background:none;color:inherit;padding:0 4px">✕</button></div>`;
+}
+async function toApp(){
+  track('event/to-app-open');
+  openModal(`<h3>📲 انقل بياناتك لتطبيق أندرويد</h3>
+    <p class="msg">كل أولادك وحضورهم وأوسمتهم وشهاداتهم بتنتقل معك، وبتضل نسخة منها هون على الرابط ما بتنحذف.</p>
+    <div class="steps-app">
+      <div><b>١</b><span>اضغط «جهّز بياناتي» — بينسخ رمز النقل تلقائياً.</span></div>
+      <div><b>٢</b><span>نزّل التطبيق وثبّته.</span></div>
+      <div><b>٣</b><span>افتح التطبيق، رح يسألك «جاي من الرابط؟» اضغط <b>لصق رمز النقل</b>.</span></div>
+    </div>
+    <button class="btn-gold" id="ta-pack">📋 جهّز بياناتي</button>
+    <div id="ta-ok" class="nt-note" style="display:none"></div>
+    <a class="btn-ghost" id="ta-dl" href="${NEW_URL}download/" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px;text-decoration:none">⬇️ تحميل التطبيق</a>
+    <p class="nt-note">إذا ما زبط اللصق بالتطبيق: <button class="lnk" id="ta-bk">نزّل ملف نسخة احتياطية</button> واستورده من إعدادات التطبيق ← «استيراد نسخة احتياطية».</p>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إغلاق</button></div>`);
+  $('#ta-bk').addEventListener('click', backupDownload);
+  $('#ta-pack').addEventListener('click', async () => {
+    try {
+      const code = await packState(); let copied = false;
+      try { await navigator.clipboard.writeText(code); copied = true; } catch(e){}
+      lsSet('rijalAlFajr.handoff', JSON.stringify({ at: Date.now(), n: S.kids.filter(k => !k.demo).length }));
+      const ok = $('#ta-ok'); ok.style.display = 'block';
+      if (copied){ ok.innerHTML = `✅ تم نسخ رمز النقل (${ar(S.kids.filter(k => !k.demo).length)} ولد). هلق نزّل التطبيق وافتحه.`; }
+      else {
+        ok.innerHTML = `ما قدرنا ننسخ تلقائياً — اضغط مطوّلاً على الرمز وانسخه:<textarea readonly rows="3" dir="ltr" style="width:100%;margin-top:6px;font-size:12px">${code}</textarea>`;
+        if (navigator.share) try { await navigator.share({ text: code }); } catch(e){}
+      }
+      $('#ta-pack').textContent = '✓ البيانات جاهزة';
+      track('event/to-app-pack');
+    } catch(e){ toast('تعذّر تجهيز البيانات — نزّل نسخة احتياطية بدلاً منها', 'err'); }
+  });
+}
+/* داخل التطبيق: أول فتح وهو فاضي */
+function twaWelcome(){
+  openModal(`<h3>🌙 أهلاً بك في تطبيق رجال الفجر</h3>
+    <p class="msg">كنت تستخدم «رجال الفجر» من الرابط على المتصفح؟ انقل بياناتك هون بكبسة.</p>
+    <button class="btn-gold" id="tw-paste">📋 لصق رمز النقل</button>
+    <div class="field" id="tw-box" style="display:none;margin-top:10px"><textarea id="tw-code" rows="3" dir="ltr" placeholder="الصق رمز النقل هنا" style="width:100%;font-size:14px"></textarea><button class="btn-gold" id="tw-go" style="margin-top:8px">استيراد</button></div>
+    <button class="btn-ghost" id="tw-file" style="width:100%;margin-top:10px">⬆️ عندي ملف نسخة احتياطية</button>
+    <input type="file" id="tw-f" accept="application/json,.json" hidden>
+    <p class="nt-note">ما عندك رمز؟ افتح الرابط على المتصفح، واضغط الشريط الأصفر «انقل» ← «جهّز بياناتي»، وارجع لهون.</p>
+    <div class="row"><button class="btn-ghost" id="tw-new">لا، بلّش من جديد</button></div>`);
+  lsSet('rijalAlFajr.twaAsked', '1');
+  const go = async code => { try { const d = await unpackState(code); closeModal(); if (await importState(d)) track('event/twa-import'); } catch(e){ toast(e.message || 'رمز النقل غير صحيح', 'err'); } };
+  $('#tw-paste').addEventListener('click', async () => {
+    let t = ''; try { t = await navigator.clipboard.readText(); } catch(e){}
+    if (t && /^[zj][A-Za-z0-9_-]{20,}$/.test(t.trim().replace(/^.*#import=/, ''))) return go(t);
+    $('#tw-box').style.display = 'block'; $('#tw-code').focus(); toast('الصق الرمز بالخانة (ضغطة مطوّلة ← لصق)');
+  });
+  $('#tw-go').addEventListener('click', () => go($('#tw-code').value));
+  $('#tw-file').addEventListener('click', () => $('#tw-f').click());
+  $('#tw-f').addEventListener('change', ev => {
+    const f = ev.target.files[0]; if (!f) return; const r = new FileReader();
+    r.onload = async () => { try { const d = JSON.parse(r.result); if (!d || !Array.isArray(d.kids) || typeof d.att !== 'object') throw new Error('الملف ليس نسخة احتياطية صحيحة'); closeModal(); if (await importState(d)) track('event/twa-import-file'); } catch(e){ toast('خطأ: ' + e.message, 'err'); } };
+    r.readAsText(f);
+  });
+  $('#tw-new').addEventListener('click', () => { closeModal(); if (!S.imam) setTimeout(() => imamForm(true), 300); });
+}
+
 function migrateBanner(){
   // على الرابط القديم: إذا ما في بيانات حقيقية ننتقل مباشرة، وإذا في بيانات نعرض نقلها بضغطة
   if (!IS_OLD) return;
@@ -2685,7 +2770,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
     navigator.serviceWorker.register('sw.js').catch(err => console.warn('تعذّر تفعيل العمل بدون إنترنت:', err));
   }
   render();
-  if (firstRun || !S.imam && !S.imamAsked){ S.imamAsked = true; save(); setTimeout(() => imamForm(true), 500); }
+  if (IS_TWA && !hasReal() && lsGet('rijalAlFajr.twaAsked', '') !== '1' && !location.hash.startsWith('#import=')){ S.imamAsked = true; save(); setTimeout(twaWelcome, 600); }
+  else if (firstRun || !S.imam && !S.imamAsked){ S.imamAsked = true; save(); setTimeout(() => imamForm(true), 500); }
 })();
 </script>
 </body>
