@@ -833,6 +833,11 @@ function seedDemo(){
   S.demo = true;
   syncAchievements();
 }
+/* إذا ضاف الشيخ أولاده الحقيقيين وهو لسا بالبيانات التجريبية: ننهي التجربة تلقائياً ونحتفظ بأولاده */
+function endDemoIfReal(){
+  if (!S.demo || !S.kids.some(k => !k.demo)) return false;
+  clearDemo(); return true;
+}
 function clearDemo(){
   const ids = new Set(S.kids.filter(k => k.demo).map(k => k.id));
   S.kids = S.kids.filter(k => !k.demo);
@@ -1706,7 +1711,8 @@ function kidForm(kid){
       S.kids.push({ id: uid(), name, phone, joined, no: nextNo(), group: gs ? group : (curGrp() !== 'all' ? curGrp() : '') });
       track('event/kid-added', 'إضافة ولد');
     }
-    if (save()){ closeModal(); render(); toast(edit ? 'تم حفظ التعديلات' : `أهلاً بالبطل ${name} 🌅`); }
+    const ended = endDemoIfReal();
+    if (save()){ if (ended) setTimeout(() => toast('مسحنا البيانات التجريبية — صار التطبيق لأولاد مسجدك ✓'), 1600); closeModal(); render(); toast(edit ? 'تم حفظ التعديلات' : `أهلاً بالبطل ${name} 🌅`); }
   });
 }
 function printCert(id){
@@ -1896,7 +1902,7 @@ document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, 
 const NEW_HOST = 'rijal-alfajr.github.io', NEW_URL = 'https://rijal-alfajr.github.io/';
 const IS_OLD = location.host === 'yazooo647-code.github.io';
 const MIGRATE_POPUP = false;
-const hasReal = () => !S.demo && S.kids.some(k => !k.demo);
+const hasReal = () => S.kids.some(k => !k.demo);
 const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = t => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
 async function packState(){
@@ -2531,6 +2537,7 @@ function importAdd(){
   const grp = S.groups.some(g => g.id === m.grp) ? m.grp : '';
   const backup = JSON.stringify(S);
   out.forEach(x => S.kids.push({ id: uid(), name: x.name, phone: x.phone, joined, no: x.no, group: grp }));
+  endDemoIfReal();
   if (!save()){ S = JSON.parse(backup); return; }
   UI.imp = null; closeModal(); render();
   toast(`تمت إضافة ${ar(out.length)} ${out.length > 2 && out.length < 11 ? 'أولاد' : 'ولد'} ✓`);
@@ -2777,7 +2784,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
     save();
     firstRun = true;
   }
-  if (!firstRun) save();
+  if (!firstRun){ endDemoIfReal(); save(); }
   // تحديث اسم المسجد الافتراضي القديم
   if (S.mosque === 'مسجد الإخلاص'){ S.mosque = 'مسجد ببيلا الكبير'; save(); }
   if (migrateBanner() === true) return;
