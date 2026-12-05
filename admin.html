@@ -94,6 +94,8 @@ body{overflow-x:hidden}
 .msgst-k{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .msgst-k span{font-size:13px;background:#F5F7FA;border-radius:10px;padding:6px 10px}
 .msgst-k b{font-size:15px}
+.mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.mchips span{padding:6px 12px;border-radius:20px;background:#F1F4F8;font-weight:800;font-size:14px}.mchips .ok{background:#E6F6F2;color:#0E6B5F}.mchips .no{background:#FFF4DC;color:#8A6A10}
+.st{font-size:12.5px;font-weight:800;white-space:nowrap}.st.ok{color:#0E7C72}.st.no{color:#A8790E}tr.anon td{background:#FFFBF0}
 .unreg{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#FFF8E6;border:1px solid rgba(201,162,39,.5);color:#6B5A1E;font-size:14px;font-weight:700;line-height:1.7}
 </style>
 </head>
@@ -191,18 +193,27 @@ function mosques(){
     if (!prev || last > prev.last) map.set(key, { key, name, city, kids, last, first: (prev && prev.first < daysOn[0]) ? prev.first : daysOn[0] || '' });
   });
   // دمج أرقام الأولاد الحقيقية من اللقطات اليومية
-  mosqueSnaps().forEach((v, key) => {
-    const [name, city] = key.split('|'); const prev = map.get(key) || { key, name, city, kids: '—', last: '', first: v.date };
-    map.set(key, Object.assign(prev, { snap: v, last: v.date > prev.last ? v.date : prev.last }));
+  const attach = (key, v, base) => { const prev = map.get(key) || Object.assign({ key, kids: '—', last: '', first: v.date }, base); if (!prev.snap || v.date > prev.snap.date || (v.date === prev.snap.date && v.p > prev.snap.p)) prev.snap = v; if (v.date > prev.last) prev.last = v.date; map.set(key, prev); };
+  mosqueSnaps().forEach((v, key) => { const [name, city] = key.split('|'); attach(key, v, { name, city }); });
+  // رمز المسجد العشوائي ← اسمه (إذا عرّف عن حاله)
+  const midName = new Map();
+  allHits().forEach(h => { const m = /^\/?mreg\/([a-z0-9]+)\/([^/]*)\/(.+)$/.exec(h.path); if (m){ midName.set(m[1], m[3] + '|' + m[2]); const key = m[3] + '|' + m[2]; if (!map.has(key)) map.set(key, { key, name: m[3], city: m[2], kids: '—', last: '', first: '' }); map.get(key).mid = m[1]; } });
+  // مساجد ما عرّفت عن حالها (رمز عشوائي فقط)
+  allHits().forEach(h => {
+    const m = /^\/?asnap\/([a-z0-9]+)\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)\/(\d+)$/.exec(h.path); if (!m) return;
+    const v = { date: m[2], k: +m[3], p: +m[4], c: +m[5] };
+    const named = midName.get(m[1]);
+    if (named){ const [name, city] = named.split('|'); attach(named, v, { name, city }); }
+    else attach('anon|' + m[1], v, { name: 'مسجد غير معرّف', city: 'رمز: ' + m[1].toUpperCase(), anon: true, mid: m[1] });
   });
-  return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => b.last.localeCompare(a.last));
+  return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => (b.last || '').localeCompare(a.last || ''));
 }
 /* كم جهاز سجّل حضور بآخر يوم، وكم منهم مسجد معرّف — الفرق = مساجد شغّالة بس ما عرّفت عن حالها */
 function unregEstimate(){
   const snapBy = {}, regBy = {};
   allHits().forEach(h => {
     let m = /^\/?snap\/(\d{4}-\d\d-\d\d)\/\d+\/\d+$/.exec(h.path); if (m){ snapBy[m[1]] = (snapBy[m[1]] || 0) + h.count; return; }
-    m = /^\/?msnap\/.*\/(\d{4}-\d\d-\d\d)\/\d+\/\d+\/\d+$/.exec(h.path); if (m) regBy[m[1]] = (regBy[m[1]] || 0) + h.count;
+    m = /^\/?(?:msnap\/.*|asnap\/[a-z0-9]+)\/(\d{4}-\d\d-\d\d)\/\d+\/\d+\/\d+$/.exec(h.path); if (m) regBy[m[1]] = (regBy[m[1]] || 0) + h.count;
   });
   const ds = Object.keys(snapBy).sort().slice(-7);
   if (!ds.length) return null;
@@ -305,14 +316,14 @@ function render(){
   const ms = mosques();
   const devices = sumPath('event/new-device');
   $('#title').textContent = `${ar(devices)} ${devices === 1 ? 'جهاز' : 'جهازاً'} استخدم التطبيق`;
-  $('#subtitle').textContent = `${PERIODS.find(p => p[0] === days)[1]} · ${ar(ms.length)} مسجد عرّف بنفسه`;
+  $('#subtitle').textContent = `${PERIODS.find(p => p[0] === days)[1]} · ${ar(ms.length)} مسجد (${ar(ms.filter(m => !m.anon).length)} معرّف)`;
   const k = (path, extra) => { const [ic, lbl, hint, c] = EV[path]; return `<div class="kpi" style="--c:${c}"><div class="ic">${ic}</div><b>${ar(sumPath(path))}</b><span>${lbl}</span><small>${hint}</small></div>`; };
   const funnel = [['event/new-device', 'فتحوا التطبيق'], ['event/started-real', 'بدأوا فعلياً'], ['event/kid-added', 'أضافوا أولاداً'], ['event/attendance-saved', 'سجّلوا حضوراً'], ['event/notify-sent', 'أرسلوا بشارات']];
   const fmax = Math.max(1, ...funnel.map(f => sumPath(f[0])));
   const ks = kidsStats();
   $('#main').innerHTML = `
     <section class="kpis">
-      <div class="kpi" style="--c:#C9A227"><div class="ic">🕌</div><b>${ar(ms.length)}</b><span>مساجد عرّفت بنفسها</span><small>من ضغط «عرّفنا بمسجدك»</small></div>
+      <div class="kpi" style="--c:#C9A227"><div class="ic">🕌</div><b>${ar(ms.length)}</b><span>مساجد تستخدم التطبيق</span><small>معرّفة + غير معرّفة</small></div>
       ${k('event/new-device')}${k('event/attendance-saved')}${k('event/certificate')}
       ${k('event/started-real')}${k('event/kid-added')}${k('event/notify-sent')}${k('event/installed')}
     </section>
@@ -335,12 +346,13 @@ function render(){
           ${o.mosques.size ? `<table><thead><tr><th>المسجد</th><th>رأى</th><th>ضغط الزر</th><th>أغلق</th></tr></thead><tbody>${[...o.mosques].map(([k, r]) => `<tr><td>${esc(k)}</td><td>${r.shown ? '✓' : '—'}</td><td>${r.click ? '✅' : '—'}</td><td>${r.close ? '✓' : '—'}</td></tr>`).join('')}</tbody></table>` : ''}</div>`).join(''); })()}
     </div>
 
-    <div class="card"><h2>المساجد التي عرّفت بنفسها</h2>
-      <p class="lead">كل المساجد يلي عرّفت بنفسها (من أول ما بلّشنا)، الأحدث أولاً. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
-      ${(() => { const u = unregEstimate(); return u && u.maxUnreg > 0 ? `<div class="unreg">⚠️ بآخر أسبوع في لحد <b>${ar(u.maxUnreg)}</b> ${u.maxUnreg > 2 && u.maxUnreg < 11 ? 'مساجد' : 'مسجد'} عم تسجّل حضور بس <b>ما عرّفت عن حالها</b>، فما بتبين بالقائمة. (${fmtDay(u.last)}: ${ar(u.total)} جهاز سجّل حضور، منهم ${ar(u.reg)} معرّف)</div>` : ''; })()}
-      ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الأولاد</th><th>آخر فجر</th><th>شهادات</th><th>آخر تحديث</th><th></th></tr></thead><tbody>
-        ${ms.map(m => `<tr><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
-      </tbody></table>` : `<div class="empty">لم يعرّف أي مسجد بنفسه بعد.</div>`}
+    <div class="card"><h2>🕌 كل المساجد يلي عم تستخدم التطبيق</h2>
+      ${(() => { const named = ms.filter(m => !m.anon).length, anon = ms.length - named; return `<div class="mchips"><span>المجموع <b>${ar(ms.length)}</b></span><span class="ok">✅ معرّفة <b>${ar(named)}</b></span><span class="no">⚠️ ما عرّفت عن حالها <b>${ar(anon)}</b></span></div>`; })()}
+      <p class="lead">من كل الروابط والتطبيق، من أول ما بلّشنا، الأحدث نشاطاً أولاً. المسجد يلي ما عرّف عن حاله بيبين برمز عشوائي لحتى يعرّف. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
+      ${(() => { const u = unregEstimate(); return u && u.maxUnreg > 0 ? `<div class="unreg">ℹ️ بآخر أسبوع في لحد <b>${ar(u.maxUnreg)}</b> ${u.maxUnreg > 2 && u.maxUnreg < 11 ? 'أجهزة' : 'جهاز'} سجّلت حضور بإصدار قديم من التطبيق، فما بتبين بالقائمة لحتى يتحدّث التطبيق عندهم.</div>` : ''; })()}
+      ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الحالة</th><th>الأولاد</th><th>آخر فجر</th><th>شهادات</th><th>آخر نشاط</th><th></th></tr></thead><tbody>
+        ${ms.map(m => `<tr class="${m.anon ? 'anon' : ''}"><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td>${m.anon ? '<span class="st no">⚠️ غير معرّف</span>' : '<span class="st ok">✅ معرّف</span>'}</td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
+      </tbody></table>` : `<div class="empty">ما في مساجد لسا.</div>`}
     </div>
 
     <div class="card"><h2>النشاط اليومي</h2>

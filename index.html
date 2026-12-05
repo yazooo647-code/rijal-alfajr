@@ -289,6 +289,11 @@ input{font-family:inherit}
 .trust .ta{margin-inline-start:auto;color:#0F8F80;font-weight:900;font-size:16px;flex:none}
 .steps-app{display:grid;gap:8px;margin:6px 0 14px}.steps-app div{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;line-height:1.7}.steps-app>div>b{flex:0 0 26px;height:26px;border-radius:50%;background:var(--gold-bg);color:#6b5a1e;display:flex;align-items:center;justify-content:center}
 @keyframes rfpulse{0%,100%{box-shadow:0 0 0 0 rgba(201,162,39,.55)}50%{box-shadow:0 0 0 10px rgba(201,162,39,0)}}.btn-gold.pulse{animation:rfpulse 1.6s ease-in-out infinite}
+.bd-modes{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}.bd-m{flex:1 1 45%;padding:10px 8px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;font-weight:800;font-size:14px;color:inherit}.bd-m.on{border-color:var(--gold);background:var(--gold-bg);color:#6b5a1e}
+.bd-box{margin:0 0 10px}.bd-box label{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px 10px;font-weight:800}.bd-box input[type=number]{width:90px;padding:8px;border-radius:10px;border:1.5px solid var(--line);font:inherit;text-align:center}
+.bd-box input[type=search]{width:100%;padding:10px;border-radius:12px;border:1.5px solid var(--line);font:inherit}.bd-acts{display:flex;gap:14px;margin:6px 0}.bd-list{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+.bd-row{display:flex!important;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);font-weight:700;margin:0!important}.bd-row:last-child{border-bottom:0}.bd-done{color:#0E9F8F;font-weight:800}
+button.lnk{background:none;border:0;padding:0;color:#0E7C72;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
 .nt-note{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted);line-height:1.8;background:var(--bg);border-radius:12px;padding:10px 12px}
 .day-list{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:55vh;overflow:auto}
 .day-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:13px;border:1.5px solid var(--line);background:#fff;font-weight:800;font-size:14px;text-align:right;width:100%}
@@ -582,6 +587,13 @@ function trackOnce(key, name, title){
 
 /** لقطة أرقام يومية مجهولة الهوية: عدد أولاد المسجد وعدد حاضري اليوم (أرقام فقط — لا أسماء ولا هواتف ولا معرّف للجهاز).
     التاريخ في المسار حتى يُحسب الحضور ليومه الصحيح، وعند تعديل حضور يوم أُرسل سابقاً تُرسل «تصحيح» بالفرق. */
+/* رمز عشوائي لكل مسجد (ما بيدل عليه بشي) — بينتقل مع النسخة الاحتياطية، فجوالات مشرفي نفس المسجد بتنعدّ مسجد واحد */
+function ensureMid(){ if (!S.mid){ S.mid = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''); save(); } return S.mid; }
+function trackMreg(){
+  if (!S.registered || !S.registered.mosque) return;
+  const cl = t => String(t || '').replace(/[\/?#&]/g, ' ').replace(/\s+/g, ' ').trim();
+  trackOnce('mreg-' + ensureMid() + '-' + cl(S.registered.mosque) + '-' + cl(S.registered.city), `mreg/${S.mid}/${cl(S.registered.city)}/${cl(S.registered.mosque)}`, `${S.registered.mosque} — ${S.registered.city}`);
+}
 function sendSnapshot(date, present){
   if (S.demo || !trackOK()) return;
   const K = S.kids.length, P = present, C = Object.keys(S.certs || {}).length;
@@ -590,9 +602,14 @@ function sendSnapshot(date, present){
   if (prev && prev.join() === cur.join()) return;
   if (!prev) track(`snap/${date}/${K}/${P}`, 'لقطة حضور يومية');
   else track(`snapfix/${date}/${K}/${P}/${prev.join('/')}`, 'تصحيح لقطة حضور');
+  ensureMid();
   if (S.registered && S.registered.mosque){
     const cl = t => String(t || '').replace(/[\/?#&]/g, ' ').replace(/\s+/g, ' ').trim();
     track(`msnap/${cl(S.registered.city)}/${cl(S.registered.mosque)}/${date}/${K}/${P}/${C}`, `${S.registered.mosque} — ${S.registered.city}`);
+    trackMreg();
+  } else {
+    // مسجد ما عرّف عن حاله: رمز عشوائي بلا اسم، مشان ينعدّ كمسجد مستقل باللوحة
+    track(`asnap/${S.mid}/${date}/${K}/${P}/${C}`, 'مسجد غير معرّف');
   }
   sent[date] = cur;
   const keys = Object.keys(sent).sort(); while (keys.length > 60) delete sent[keys.shift()];
@@ -1280,20 +1297,27 @@ async function checkAnnounce(){
     if (S.registered && (a.bodyRegistered || a.titleRegistered)){
       a = Object.assign({}, a, { title: a.titleRegistered || a.title, body: a.bodyRegistered || a.body, cta: a.ctaRegistered || 'none' });
     }
-    const req = !!a.required && a.link && /^https:\/\//i.test(a.link);
-    if (!req){ seen.push(seenId); lsSet('rijalAlFajr.ann', seen.slice(-80)); }
+    const regReq = !!a.required && a.cta === 'register' && !S.registered;   // إلزامية: ما بتسكّر لحتى يعرّف المسجد عن حاله
+    const req = !regReq && !!a.required && a.link && /^https:\/\//i.test(a.link);
+    if (!req && !regReq){ seen.push(seenId); lsSet('rijalAlFajr.ann', seen.slice(-80)); }
     track('event/announce-shown', 'عرض رسالة: ' + a.id);
     annTrack(a.id, 'shown');
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
       <p class="msg" style="white-space:pre-line">${esc(a.body || '')}</p>
       <div class="row">${a.cta === 'to-app'
         ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" id="ann-toapp">📲 انقل بياناتي للتطبيق</button>`
+        : regReq
+        ? `<button class="btn-gold" id="ann-reg" style="width:100%">🤍 عرّفنا بمسجدك</button>`
         : a.cta === 'register'
         ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" data-act="register">🤍 عرّفنا بمسجدك</button>`
         : req ? `<a class="btn-gold" id="ann-req" style="text-decoration:none;width:100%" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : (a.link && /^https:\/\//i.test(a.link)) ? `<button class="btn-ghost" data-act="modal-close">إغلاق</button><a class="btn-gold" style="text-decoration:none" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : `<button class="btn-gold" data-act="modal-close">حسناً</button>`}</div>`);
-    if (req){
+    if (regReq){
+      UI.locked = true;
+      const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
+      $('#ann-reg').addEventListener('click', () => { annTrack(a.id, 'click'); annTrack(a.id, 'register'); UI.locked = false; registerForm(true); });
+    } else if (req){
       // رسالة إلزامية: لا تُغلق إلا بالضغط على الزر، ثم تُغلق تلقائياً ولا تعود
       UI.locked = true;
       const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
@@ -1322,7 +1346,7 @@ function annTrack(id, action){
   }
 }
 /** نموذج «عرّفنا بمسجدك»: يُرسل باختيار الشيخ اسم المسجد والمدينة وعدد الأولاد فقط */
-function registerForm(){
+function registerForm(must){
   const reg = S.registered;
   openModal(`<h3>🤍 عرّفنا بمسجدك</h3>
     <p class="msg">نفرح بمعرفة المساجد التي تستخدم «رجال الفجر» لندعو لكم ونطوّر التطبيق. يُرسَل <b>اسم المسجد والمدينة وعدد الأولاد فقط</b> — لا أسماء أطفال ولا أرقام هواتف.</p>
@@ -1331,6 +1355,11 @@ function registerForm(){
       <div class="err-msg" id="rg-err"></div></div>
     <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="rg-ok">${reg ? 'تحديث' : 'إرسال'}</button></div>
     <div class="row" style="margin-top:8px"><button class="btn-ghost" id="rg-wa">${IC.wa} أو أرسلها لنا على واتساب</button></div>`);
+  if (must){   // من الرسالة الإلزامية: بلا إلغاء ولا إغلاق لحتى يعرّف
+    UI.locked = true;
+    const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
+    document.querySelectorAll('#modal-root [data-act="modal-close"]').forEach(b => b.remove());
+  }
   const vals = () => ({ m: $('#rg-m').value.replace(/\s+/g, ' ').trim(), c: $('#rg-c').value.replace(/\s+/g, ' ').trim() });
   const valid = v => { if (v.m.length < 3 || v.c.length < 2){ $('#rg-err').textContent = 'اكتب اسم المسجد والمدينة'; return false; } return true; };
   const kidsBand = n => n === 0 ? '٠' : n <= 10 ? '١-١٠' : n <= 25 ? '١١-٢٥' : n <= 50 ? '٢٦-٥٠' : '+٥٠';
@@ -1339,6 +1368,7 @@ function registerForm(){
     const clean = t => t.replace(/[\/?#&]/g, ' ');
     track(`mosque/${clean(v.c)}/${clean(v.m)}`, `${v.m} — ${v.c} — أولاد: ${kidsBand(S.kids.length)}`);
     S.registered = { mosque: v.m, city: v.c, date: todayKey() };
+    UI.locked = false; trackMreg();
     // إذا كان اسم المسجد في التطبيق ما زال الافتراضي، نعتمد الاسم الذي كتبه الشيخ (يظهر على الشهادات)
     if (!S.mosque || (S.mosque === 'مسجد ببيلا الكبير' && v.m !== S.mosque)) S.mosque = v.m;
     save(); closeModal(); render();
@@ -1347,7 +1377,7 @@ function registerForm(){
   $('#rg-wa').addEventListener('click', () => {
     const v = vals(); if (!valid(v)) return;
     const txt = `السلام عليكم 🌅\nمسجدنا يستخدم تطبيق «رجال الفجر»:\nالمسجد: ${v.m}\nالمدينة: ${v.c}\nعدد الأولاد المسجلين: ${ar(S.kids.length)}`;
-    S.registered = { mosque: v.m, city: v.c, date: todayKey(), via: 'wa' }; save();
+    S.registered = { mosque: v.m, city: v.c, date: todayKey(), via: 'wa' }; save(); UI.locked = false; trackMreg();
     track('event/register-whatsapp', 'تعريف مسجد عبر واتساب');
     window.open(`https://wa.me/${DEV_WA}?text=${encodeURIComponent(txt)}`, '_blank');
     closeModal(); render();
@@ -1727,6 +1757,8 @@ function saveAttendance(){
   else if (hasPh && date === todayKey()) setTimeout(() => openNotify(date), 500);
 }
 function deleteKid(id){
+  const gone = S.kids.find(k => k.id === id);
+  if (gone && !gone.demo && gone.no){ const used = new Set(S.kids.map(k => k.no)); S.freeNos = [...new Set([...(S.freeNos || []), gone.no])].filter(n => n !== undefined).slice(-200); }
   S.kids = S.kids.filter(k => k.id !== id);
   for (const d of Object.keys(S.att)) S.att[d] = S.att[d].filter(x => x !== id);
   delete S.badges[id]; delete S.certs[id];
@@ -2287,7 +2319,13 @@ function normKids(s = S){
     if (k.group && !s.groups.some(g => g.id === k.group)) k.group = '';
   }
 }
-const nextNo = () => S.kids.reduce((m, k) => Math.max(m, k.no || 0), 0) + 1;
+/* الرقم التالي: إذا انحذف ولد (بالغلط مثلاً) رقمه بيرجع لأول ولد جديد، وإلا أكبر رقم + ١ */
+function nextNo(){
+  const used = new Set(S.kids.map(k => k.no));
+  const free = (S.freeNos || []).filter(n => n > 0 && !used.has(n)).sort((a, b) => a - b);
+  if (free.length) return free[0];
+  return S.kids.reduce((m, k) => Math.max(m, k.no || 0), 0) + 1;
+}
 /** توحيد الكتابة العربية للبحث ومنع التكرار */
 function normAr(t){
   return latinDigits(String(t || '')).replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا')
@@ -2788,21 +2826,64 @@ function qrSVG(text){
 }
 /* ---------- طباعة الوسامات ---------- */
 function badgesForm(){
-  const sk = scopeKids();
+  const sk = scopeKids().slice().sort((a, b) => a.no - b.no);
   if (!sk.length) return toast('أضف أولاداً أولاً', 'err');
   const g = curGrp();
+  const unp = sk.filter(k => !k.bp), hasPrinted = sk.some(k => k.bp);
+  const minNo = sk[0].no, maxNo = sk[sk.length - 1].no;
+  let mode = hasPrinted && unp.length && unp.length < sk.length ? 'new' : 'all';
+  const pick = new Set();
+  const modes = [['all', `الكل (${ar(sk.length)})`], ...(hasPrinted && unp.length ? [['new', `يلي ما انطبعلهم (${ar(unp.length)})`]] : []), ['range', 'من رقم لرقم'], ['pick', 'اختار بإيدي']];
   openModal(`<h3>🪪 وسامات QR للأولاد</h3>
-    <p class="msg">لكل ولد وسام عليه اسمه ورقمه وكود QR. يعلّقه على صدره، والمشرف يمسحه بالكاميرا عند الحضور.</p>
-    <div class="ipreview"><div>العدد: <b>${ar(sk.length)}</b> وسام${g !== 'all' ? ` — مجموعة «${esc(grpName(g))}»` : ''}</div><small>ملف PDF فيه ١٢ وسام بكل صفحة A4 — احفظه أو أرسله للطباعة، واطبعه على ورق مقوّى وقصّه.</small></div>
+    <p class="msg">لكل ولد وسام عليه اسمه ورقمه وكود QR. اختار مين بدك تطبعلهم${g !== 'all' ? ` — مجموعة «${esc(grpName(g))}»` : ''}:</p>
+    <div class="bd-modes">${modes.map(([m, l]) => `<button class="bd-m" data-m="${m}">${l}</button>`).join('')}</div>
+    <div id="bd-range" class="bd-box" hidden>
+      <label>من رقم <input type="number" inputmode="numeric" id="bd-from" value="${unp.length && hasPrinted ? unp[0].no : minNo}" min="1"></label>
+      <label>لرقم <input type="number" inputmode="numeric" id="bd-to" value="${maxNo}" min="1"></label>
+      <div class="hint">مثلاً: إذا الأولاد الجداد أرقامهم من ٩٧ لحد ١٢٦، اكتب ٩٧ بالخانة الأولى، و١٢٦ بالتانية.</div>
+    </div>
+    <div id="bd-pick" class="bd-box" hidden>
+      <input type="search" id="bd-q" placeholder="ابحث بالاسم أو الرقم">
+      <div class="bd-acts"><button class="lnk" id="bd-all">تحديد الظاهرين</button><button class="lnk" id="bd-none">إلغاء التحديد</button></div>
+      <div class="bd-list" id="bd-list"></div>
+    </div>
+    <div class="ipreview" id="bd-count"></div>
     <p class="nt-note">🔒 الكود يحمل رمز مسجدكم ورقم الولد فقط، بلا اسم ولا أي بيانات. ولا يعمل إلا على تطبيق مسجدكم.</p>
     <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="bd-print">📄 تجهيز ملف الوسامات (PDF)</button></div>`);
+  const sel = () => {
+    if (mode === 'new') return unp;
+    if (mode === 'range'){ let f = +latinDigits($('#bd-from').value) || 0, t = +latinDigits($('#bd-to').value) || 0; if (f > t) [f, t] = [t, f]; return sk.filter(k => k.no >= f && k.no <= t); }
+    if (mode === 'pick') return sk.filter(k => pick.has(k.id));
+    return sk;
+  };
+  const list = () => {
+    const q = normAr($('#bd-q').value);
+    const rows = sk.filter(k => !q || normAr(k.name).includes(q) || String(k.no) === latinDigits(q));
+    $('#bd-list').innerHTML = rows.map(k => `<label class="bd-row"><input type="checkbox" data-id="${k.id}" ${pick.has(k.id) ? 'checked' : ''}><span class="ino">${ar(k.no)}</span> ${esc(k.name)}${k.bp ? ' <small class="bd-done">✓ مطبوع</small>' : ''}</label>`).join('') || '<small>ما في نتائج</small>';
+    return rows;
+  };
+  const upd = () => {
+    document.querySelectorAll('.bd-m').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    $('#bd-range').hidden = mode !== 'range'; $('#bd-pick').hidden = mode !== 'pick';
+    const n = sel().length, pages = Math.ceil(n / 12);
+    $('#bd-count').innerHTML = `<div>رح ينطبع: <b>${ar(n)}</b> وسام${n ? ` — ${ar(pages)} ${pages > 2 && pages < 11 ? 'صفحات' : 'صفحة'} A4` : ''}</div><small>١٢ وسام بكل صفحة. احفظ الملف واطبعه، أو ابعته لمحل الطباعة.</small>`;
+    $('#bd-print').disabled = !n;
+  };
+  document.querySelectorAll('.bd-m').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; if (mode === 'pick') list(); upd(); }));
+  ['#bd-from', '#bd-to'].forEach(id => $(id).addEventListener('input', upd));
+  $('#bd-q').addEventListener('input', list);
+  $('#bd-list').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; e.target.checked ? pick.add(id) : pick.delete(id); upd(); });
+  $('#bd-all').addEventListener('click', () => { list().forEach(k => pick.add(k.id)); list(); upd(); });
+  $('#bd-none').addEventListener('click', () => { pick.clear(); list(); upd(); });
+  upd();
   $('#bd-print').addEventListener('click', async () => {
+    const chosen = sel().slice().sort((a, b) => a.no - b.no); if (!chosen.length) return;
     const btn = $('#bd-print'); btn.disabled = true;
-    const list = sk.slice().sort((a, b) => a.no - b.no);
     try {
-      const blob = await badgesPDF(list, (d, t) => { btn.textContent = `⏳ تجهيز الصفحة ${ar(d)} من ${ar(t)}…`; });
+      const blob = await badgesPDF(chosen, (d, t) => { btn.textContent = `⏳ تجهيز الصفحة ${ar(d)} من ${ar(t)}…`; });
+      const ids = new Set(chosen.map(k => k.id)); S.kids.forEach(k => { if (ids.has(k.id)) k.bp = todayKey(); }); save();
       track('event/badges-print', 'طباعة وسامات QR');
-      offerFile(blob, `wisamat-rijal-alfajr-${list.length}.pdf`, 'ملف الوسامات');
+      offerFile(blob, `wisamat-rijal-alfajr-${chosen.length}.pdf`, 'ملف الوسامات');
     } catch(e){ btn.disabled = false; btn.textContent = 'تجهيز ملف الوسامات'; toast(e.message || 'تعذّر تجهيز الملف', 'err'); }
   });
 }
@@ -3011,7 +3092,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
   setTimeout(trackLaunch, 1500);
   setTimeout(backupPrompt, 6000);
   // المساجد المعرّفة: نبعت أرقام آخر يوم حضور إذا ما انبعتت (مشان تبين باللوحة حتى لو ما حفظت اليوم)
-  setTimeout(() => { try { if (S.registered && hasReal()){ const ds = Object.keys(S.att).filter(d => Array.isArray(S.att[d]) && S.att[d].length).sort(); const d = ds[ds.length - 1]; if (d) sendSnapshot(d, S.att[d].length); } } catch(e){} }, 4000);
+  setTimeout(() => { try { if (hasReal()){ trackMreg(); const ds = Object.keys(S.att).filter(d => Array.isArray(S.att[d]) && S.att[d].length).sort(); const d = ds[ds.length - 1]; if (d) sendSnapshot(d, S.att[d].length); } } catch(e){} }, 4000);
   setTimeout(checkAnnounce, 2500);   // على الرابطين (القديم ينتظر إغلاق رسالة النقل أولاً)
   initPush();
   // فتح نافذة «عرّفنا بمسجدك» مباشرة عند الضغط على إشعار يحمل ?register=1
