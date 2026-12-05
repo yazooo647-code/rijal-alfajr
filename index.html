@@ -1346,6 +1346,15 @@ function annTrack(id, action){
   }
 }
 /** نموذج «عرّفنا بمسجدك»: يُرسل باختيار الشيخ اسم المسجد والمدينة وعدد الأولاد فقط */
+/* تعريف المسجد إجباري (مرة وحدة): أي مسجد عنده أولاد حقيقيين وما عرّف عن حاله، بيطلعله نموذج التعريف وما بيسكّر لحتى يعرّف.
+   مدمج بالتطبيق نفسه — بيشتغل حتى بدون إنترنت (بيوصلنا التعريف أول ما يتصل). */
+function regGate(){
+  if (PREVIEW || !S || S.registered || !hasReal()) return;
+  if (UI.locked || $('#modal-root').classList.contains('open') || SCAN){ setTimeout(regGate, 5000); return; }
+  track('event/reg-gate', 'نموذج التعريف الإجباري');
+  registerForm(true);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(regGate, 1500); });
 function registerForm(must){
   const reg = S.registered;
   openModal(`<h3>🤍 عرّفنا بمسجدك</h3>
@@ -1356,6 +1365,7 @@ function registerForm(must){
     <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="rg-ok">${reg ? 'تحديث' : 'إرسال'}</button></div>
     <div class="row" style="margin-top:8px"><button class="btn-ghost" id="rg-wa">${IC.wa} أو أرسلها لنا على واتساب</button></div>`);
   if (must){   // من الرسالة الإلزامية: بلا إلغاء ولا إغلاق لحتى يعرّف
+    const h = document.querySelector('#modal-root h3'); if (h) h.insertAdjacentHTML('afterend', `<div class="nt-note" style="margin:0 0 8px">🔔 خطوة مطلوبة مرة وحدة بس: عرّفنا باسم مسجدكم ومنطقته، وبعدها بتكمّل عادي.</div>`);
     UI.locked = true;
     const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
     document.querySelectorAll('#modal-root [data-act="modal-close"]').forEach(b => b.remove());
@@ -3110,7 +3120,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v39';
+const APP_VER = 'rijal-alfajr-v40';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
@@ -3150,6 +3160,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
     setTimeout(async () => { try { await importState(await unpackState(code)); } catch(e){ toast(e.message || 'تعذّر نقل البيانات', 'err'); } }, 700);
   }
   setTimeout(trackLaunch, 1500);
+  setTimeout(regGate, 3500);
   setTimeout(backupPrompt, 6000);
   // المساجد المعرّفة: نبعت أرقام آخر يوم حضور إذا ما انبعتت (مشان تبين باللوحة حتى لو ما حفظت اليوم)
   setTimeout(() => { try { if (hasReal()){ trackMreg(); const ds = Object.keys(S.att).filter(d => Array.isArray(S.att[d]) && S.att[d].length).sort(); const d = ds[ds.length - 1]; if (d) sendSnapshot(d, S.att[d].length); } } catch(e){} }, 4000);
