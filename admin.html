@@ -98,6 +98,7 @@ body{overflow-x:hidden}
 .mchips .no{background:#FFF4DC;color:#8A6A10}
 .st{font-size:12.5px;font-weight:800;white-space:nowrap}.st.ok{color:#0E7C72}.st.no{color:#A8790E}tr.anon td{background:#FFFBF0}
 .unreg{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#FFF8E6;border:1px solid rgba(201,162,39,.5);color:#6B5A1E;font-size:14px;font-weight:700;line-height:1.7}
+.live{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:20px;background:rgba(14,159,143,.12);color:#0E7C72;font-weight:800;font-size:14px}.live i{width:9px;height:9px;border-radius:50%;background:#16B39A;box-shadow:0 0 0 0 rgba(22,179,154,.6);animation:lv 1.6s infinite}@keyframes lv{70%{box-shadow:0 0 0 9px rgba(22,179,154,0)}100%{box-shadow:0 0 0 0 rgba(22,179,154,0)}}
 </style>
 </head>
 <body>
@@ -124,7 +125,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const $ = s => document.querySelector(s);
 const ls = { get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
 const PERIODS = [[7, 'آخر ٧ أيام'], [30, 'آخر ٣٠ يوماً'], [90, 'آخر ٣ أشهر'], [365, 'آخر سنة']];
-let days = ls.get('rfAdmin.days', 30);
+let days = 365;   // كل البيانات دايماً (بلا اختيار فترة)
+let span = 30;    // طول الرسوم البيانية: من أول يوم فيه بيانات لليوم
 let data = null;
 let view = 'stats';
 const GH = { owner: 'yazooo647-code', repo: 'rijal-alfajr', file: 'announce.json', key: 'rfAdmin.gh' };
@@ -246,7 +248,7 @@ function fmtDay(d){ try { return new Intl.DateTimeFormat('ar-SY-u-nu-arab', { da
 function kidsStats(){
   const byDay = {};   // day -> {k, p}
   const add = (d, k, pr, n) => { const o = byDay[d] || (byDay[d] = { k: 0, p: 0 }); o.k += k * n; o.p += pr * n; };
-  const from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const from = '2000-01-01';
   data.hits.forEach(h => {
     let m = /^\/?snap\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)$/.exec(h.path);
     if (m){ if (m[1] >= from) add(m[1], +m[2], +m[3], h.count); return; }
@@ -270,7 +272,7 @@ function mosqueSnaps(){
   return map;
 }
 function kidsChart(ks){
-  const list = []; for (let i = days - 1; i >= 0; i--){ const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push([d, (ks.byDay[d] || {}).p || 0]); }
+  const list = []; for (let i = span - 1; i >= 0; i--){ const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push([d, (ks.byDay[d] || {}).p || 0]); }
   const W = 640, H = 260, pl = 40, pb = 40, pt = 16, n = list.length;
   const max = Math.max(4, ...list.map(x => x[1])); const step = Math.ceil(max / 4); const top = step * 4;
   const bw = (W - pl - 10) / n; const y = v => pt + (H - pt - pb) * (1 - v / top);
@@ -303,7 +305,7 @@ function msgStats(){
 /* ===== الرسم ===== */
 function chartSVG(){
   const a = seriesOf('event/active-day'), b = seriesOf('event/attendance-saved');
-  const list = []; for (let i = days - 1; i >= 0; i--){ const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push([d, a[d] || 0, b[d] || 0]); }
+  const list = []; for (let i = span - 1; i >= 0; i--){ const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push([d, a[d] || 0, b[d] || 0]); }
   const W = 640, H = 300, pl = 40, pb = 40, pt = 16, n = list.length;
   const max = Math.max(4, ...list.map(x => Math.max(x[1], x[2])));
   const step = Math.ceil(max / 4); const top = step * 4;
@@ -327,14 +329,15 @@ function render(){
   $('#tabsw') || $('#periods').insertAdjacentHTML('beforebegin', '<div class="tabsw" id="tabsw"></div>');
   $('#tabsw').innerHTML = `<button class="${view === 'stats' ? 'on' : ''}" data-v="stats">📊 الإحصائيات</button><button class="${view === 'msg' ? 'on' : ''}" data-v="msg">📣 الرسائل</button>`;
   if (view === 'msg'){ $('#periods').innerHTML = ''; $('#topActions').innerHTML = ''; return msgView(); }
-  $('#periods').innerHTML = tok ? PERIODS.map(([d, l]) => `<button class="${d === days ? 'on' : ''}" data-d="${d}">${l}</button>`).join('') : '';
+  $('#periods').innerHTML = tok ? `<span class="live"><i></i> مباشر · كل البيانات من أول ما بلّشنا</span>` : '';
   $('#topActions').innerHTML = tok ? `<button class="tbtn" id="refresh">↻ تحديث الآن</button>` : '';
   if (!tok) return setupView();
   if (!data) { $('#main').innerHTML = `<div class="card setup"><div class="empty">⏳ جاري جلب الإحصائيات…</div></div>`; return; }
   const ms = mosques();
   const devices = sumPath('event/new-device');
   $('#title').textContent = `${ar(devices)} ${devices === 1 ? 'جهاز' : 'جهازاً'} استخدم التطبيق`;
-  $('#subtitle').textContent = `${PERIODS.find(p => p[0] === days)[1]} · ${ar(ms.length)} مسجد (${ar(ms.filter(m => !m.anon).length)} معرّف)`;
+  { const first = data.hits.reduce((m, h) => (h.stats || []).reduce((mm, x) => x.daily > 0 && x.day < mm ? x.day : mm, m), new Date().toISOString().slice(0, 10)); span = Math.min(365, Math.max(14, Math.round((Date.now() - new Date(first + 'T00:00:00Z')) / 864e5) + 1)); }
+  $('#subtitle').textContent = `${ar(ms.length)} مسجد (${ar(ms.filter(m => !m.anon).length)} معرّف) · آخر تحديث ${data.generatedAt ? ago(data.generatedAt) : '—'}`;
   const k = (path, extra) => { const [ic, lbl, hint, c] = EV[path]; return `<div class="kpi" style="--c:${c}"><div class="ic">${ic}</div><b>${ar(sumPath(path))}</b><span>${lbl}</span><small>${hint}</small></div>`; };
   const funnel = [['event/new-device', 'فتحوا التطبيق'], ['event/started-real', 'بدأوا فعلياً'], ['event/kid-added', 'أضافوا أولاداً'], ['event/attendance-saved', 'سجّلوا حضوراً'], ['event/notify-sent', 'أرسلوا بشارات']];
   const fmax = Math.max(1, ...funnel.map(f => sumPath(f[0])));
@@ -351,8 +354,8 @@ function render(){
       ${ks.days.length ? `<section class="kpis" style="margin:0 0 12px">
         <div class="kpi" style="--c:#13315C"><div class="ic">👦</div><b>${ar(ks.maxK)}</b><span>ولد في المساجد</span><small>أعلى مجموع في يوم واحد</small></div>
         <div class="kpi" style="--c:#C9A227"><div class="ic">🌅</div><b>${ar(ks.lastP)}</b><span>حضروا آخر فجر</span><small>${fmtDay(ks.last)}</small></div>
-        <div class="kpi" style="--c:#14B8A6"><div class="ic">📈</div><b>${ar(ks.avgP)}</b><span>متوسط الحضور اليومي</span><small>في الفترة المختارة</small></div>
-        <div class="kpi" style="--c:#0F8F80"><div class="ic">🕋</div><b>${ar(ks.sumP)}</b><span>مجموع صلوات فجر</span><small>حضور مسجّل في الفترة</small></div>
+        <div class="kpi" style="--c:#14B8A6"><div class="ic">📈</div><b>${ar(ks.avgP)}</b><span>متوسط الحضور اليومي</span><small>من أول ما بلّشنا</small></div>
+        <div class="kpi" style="--c:#0F8F80"><div class="ic">🕋</div><b>${ar(ks.sumP)}</b><span>مجموع صلوات فجر</span><small>حضور مسجّل من أول ما بلّشنا</small></div>
       </section>${kidsChart(ks)}` : `<div class="empty">لا توجد أرقام بعد — تظهر بعد أول حفظ حضور من جهاز حدّث التطبيق.</div>`}
     </div>
 
@@ -385,7 +388,7 @@ function render(){
     </div>
 
     <div class="foot">الأرقام من GoatCounter وتُحسب «زوار مختلفين» لكل حدث، لذا بعضها تقريبي.<br>
-      الأرقام تتحدّث تلقائياً كل بضع دقائق · آخر تحديث ${data.generatedAt ? ago(data.generatedAt) : '—'} ·
+      الأرقام مباشرة: بتتحدّث لحالها كل دقيقتين تقريباً وإنت فاتح اللوحة · آخر تحديث ${data.generatedAt ? ago(data.generatedAt) : '—'} ·
       <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">اللوحة الأصلية</a> ·
       <a href="./" target="_blank" rel="noopener">فتح التطبيق</a> ·
       <a href="#" id="logout">تسجيل الخروج</a></div>`;
@@ -567,7 +570,15 @@ document.addEventListener('change', e => { if (view === 'msg' && $('#prev')) pre
 render();
 if (ls.get(TK, '')) refresh();
 // تحديث تلقائي كل دقيقتين أثناء فتح اللوحة
-setInterval(() => { if (view === 'stats' && ls.get(TK, '') && !document.hidden){ decoded = null; refresh(true); } }, 120000);
+/* مباشر: كل دقيقتين وهي مفتوحة — منطلب سحب أرقام جديدة (إذا في مفتاح GitHub)، ومنقرأ الملف كل ٢٠ ثانية */
+let lastKick = 0;
+async function kick(){
+  const gh = ls.get(GH.key, ''); if (!gh || Date.now() - lastKick < 110000) return; lastKick = Date.now();
+  try { await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/actions/workflows/stats.yml/dispatches`, { method: 'POST', headers: { Authorization: 'Bearer ' + gh, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ ref: 'main' }) }); } catch(e){}
+}
+setInterval(() => { if (view === 'stats' && ls.get(TK, '') && !document.hidden){ kick(); decoded = null; refresh(true); } }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'stats' && ls.get(TK, '')){ kick(); decoded = null; refresh(true); } });
+setTimeout(kick, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'stats' && ls.get(TK, '')){ decoded = null; refresh(true); } });
 </script>
 </body>
