@@ -259,6 +259,8 @@ input{font-family:inherit}
   background:var(--gold-grad);box-shadow:0 8px 18px -8px rgba(156,122,18,.9)}
 .cr-share svg{width:18px;height:18px}
 .saved-row{display:flex;gap:8px}
+.btn-report{flex:0 0 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:16px;border:1.5px solid rgba(201,162,39,.6);background:#FFF8E6;color:#6b5a1e;font-size:20px;font-weight:800}.btn-report small{font-size:11px;font-weight:800}
+.rp-sum{display:flex;gap:8px;margin:0 0 12px}.rp-sum div{flex:1;text-align:center;padding:10px 6px;border-radius:14px;background:#F4F6FA}.rp-sum b{display:block;font-size:24px;font-weight:900}.rp-sum span{font-size:12px;font-weight:700;color:var(--muted)}.rp-sum .ok b{color:#0E9F8F}.rp-sum .no b{color:#C2410C}
 .saved-row .btn-saved{flex:1;font-size:14px;padding:14px 10px}
 .saved-row .btn-teal{flex:1.25;border-radius:16px;font-size:15px;box-shadow:0 10px 22px -10px rgba(15,159,143,.9)}
 .alert-banner{margin:14px 16px 0;padding:12px 14px;border-radius:var(--r-sm);background:#FFF7E6;border:1.5px solid rgba(201,162,39,.55);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:#6d5410;line-height:1.7}
@@ -1446,8 +1448,8 @@ function updateAttUI(){
     const sent = new Set((S.sent && S.sent[UI.viewDate]) || []);
     const left = pres.filter(k => !sent.has(k.id)).length;
     bar.innerHTML = pres.length
-      ? `<div class="saved-row"><div class="btn-saved">${IC.check} الحضور محفوظ</div><button class="btn-teal" data-act="notify">${IC.wa} ${left ? 'بشارة الأهل (' + ar(left) + ')' : 'أُرسلت البشارات ✓'}</button></div>`
-      : `<div class="btn-saved">${IC.check} تم حفظ حضور هذا اليوم — يمكنك التعديل في أي وقت</div>`;
+      ? `<div class="saved-row"><div class="btn-saved">${IC.check} الحضور محفوظ</div><button class="btn-teal" data-act="notify">${IC.wa} ${left ? 'بشارة الأهل (' + ar(left) + ')' : 'أُرسلت البشارات ✓'}</button><button class="btn-report" data-act="report" aria-label="تقرير اليوم">📄<small>تقرير</small></button></div>`
+      : `<div class="saved-row"><div class="btn-saved">${IC.check} تم حفظ حضور هذا اليوم</div><button class="btn-report" data-act="report" aria-label="تقرير اليوم">📄<small>تقرير</small></button></div>`;
   } else {
     bar.innerHTML = `<button class="btn-gold${UI.dirty ? ' pulse' : ''}" data-act="save-att">💾 احفظ الحضور ${pres ? '(' + ar(pres) + ')' : ''}</button>`;
   }
@@ -1692,6 +1694,7 @@ document.addEventListener('click', async e => {
       case 'to-app': toApp(); break;
       case 'bk-share': closeModal(); backupShare(); break;
       case 'merge-in': mergeForm(); break;
+      case 'report': reportForm(); break;
       case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
@@ -3025,6 +3028,105 @@ function offerFile(blob, name, title){
   $('#of-dl').addEventListener('click', () => track('event/badges-pdf-download', 'تنزيل ملف الوسامات'));
 }
 
+/* ---------- تقرير الحضور اليومي: حضور وغياب — PDF أو واتساب ---------- */
+function reportData(d){
+  d = d || UI.viewDate;
+  const g = curGrp();
+  const ids = new Set(S.att[d] || []);
+  const kids = S.kids.filter(k => (g === 'all' || k.group === g) && (ids.has(k.id) || !k.joined || k.joined <= d)).sort((a, b) => a.no - b.no);
+  const present = kids.filter(k => ids.has(k.id)), absent = kids.filter(k => !ids.has(k.id));
+  return { d, g, kids, present, absent, pct: kids.length ? Math.round(present.length * 100 / kids.length) : 0 };
+}
+function reportText(r, withAbsent){
+  const line = (k, i) => `${ar(i + 1)}. ${k.name} (رقم ${ar(k.no)})`;
+  let t = `🌅 *حضور صلاة الفجر — ${weekdayName(r.d)} ${greg(r.d)}*\n🕌 ${MQ()}${r.g !== 'all' ? ` · ${grpName(r.g)}` : ''}\n✅ حضر *${ar(r.present.length)}* من ${ar(r.kids.length)} (${ar(r.pct)}٪)\n\n`;
+  t += `*الحاضرون:*\n${r.present.map(line).join('\n') || '—'}`;
+  if (withAbsent) t += `\n\n*الغائبون (${ar(r.absent.length)}):*\n${r.absent.map(line).join('\n') || 'ما في غياب الحمد لله 🤍'}`;
+  return t + `\n\n— رجال الفجر 🤍`;
+}
+function waSend(text){
+  track('event/report-wa', 'تقرير على واتساب');
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent || '');
+  const enc = encodeURIComponent(text);
+  if (mobile) location.href = 'whatsapp://send?text=' + enc;
+  else window.open('https://wa.me/?text=' + enc, '_blank', 'noopener');
+}
+function reportForm(){
+  if (UI.dirty) return toast('احفظ الحضور أولاً، وبعدين اطلع التقرير', 'err');
+  const r = reportData();
+  if (!r.kids.length) return toast('ما في أولاد بهاليوم', 'err');
+  openModal(`<h3>📄 تقرير فجر ${esc(weekdayName(r.d))}</h3>
+    <p class="msg" style="margin-bottom:8px">${esc(greg(r.d))} · ${esc(MQ())}${r.g !== 'all' ? ` · ${esc(grpName(r.g))}` : ''}</p>
+    <div class="rp-sum"><div class="ok"><b>${ar(r.present.length)}</b><span>حاضر</span></div><div class="no"><b>${ar(r.absent.length)}</b><span>غائب</span></div><div><b>${ar(r.pct)}٪</b><span>نسبة الحضور</span></div></div>
+    <button class="btn-teal" id="rp-p" style="width:100%">${IC.wa} قائمة الحاضرين على واتساب</button>
+    <button class="btn-ghost" id="rp-a" style="width:100%;margin-top:8px">${IC.wa} التقرير كامل (حضور وغياب) على واتساب</button>
+    <button class="btn-gold" id="rp-pdf" style="width:100%;margin-top:8px">📄 تقرير PDF للطباعة أو المشاركة</button>
+    <div style="text-align:center;margin-top:10px"><button class="lnk" id="rp-copy">📋 نسخ قائمة الحاضرين</button></div>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إغلاق</button></div>`);
+  $('#rp-p').addEventListener('click', () => waSend(reportText(r, false)));
+  $('#rp-a').addEventListener('click', () => waSend(reportText(r, true)));
+  $('#rp-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(reportText(r, false)); toast('تم النسخ ✓'); } catch(e){ toast('تعذّر النسخ', 'err'); } });
+  $('#rp-pdf').addEventListener('click', async () => {
+    const b = $('#rp-pdf'); b.disabled = true; b.textContent = '⏳ تجهيز التقرير…';
+    try { const blob = await reportPDF(r); track('event/report-pdf', 'تقرير PDF'); offerFile(blob, `taqrir-fajr-${r.d}.pdf`, 'تقرير الحضور'); }
+    catch(e){ b.disabled = false; b.textContent = '📄 تقرير PDF'; toast('تعذّر تجهيز التقرير', 'err'); }
+  });
+}
+async function reportPDF(r){
+  try { await Promise.all([document.fonts.load('900 40px Cairo'), document.fonts.load('700 40px Cairo'), document.fonts.load('700 40px "Aref Ruqaa"')]); } catch(e){}
+  const W = 1240, H = 1754, M = 70, rowH = 46, colGap = 30, colW = (W - 2 * M - colGap) / 2;
+  const pages = []; let c, x, y, pageNo = 0;
+  const newPage = first => {
+    if (c) pages.push(c.toDataURL('image/jpeg', .92));
+    c = document.createElement('canvas'); c.width = W; c.height = H; x = c.getContext('2d'); pageNo++;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.direction = 'rtl'; x.textBaseline = 'middle';
+    if (first){
+      const hb = 230; const g = x.createLinearGradient(W, 0, 0, hb); g.addColorStop(0, '#0F6B63'); g.addColorStop(1, '#0A4743');
+      rrect(x, M, M, W - 2 * M, hb, 26); x.fillStyle = g; x.fill();
+      x.textAlign = 'right'; x.fillStyle = '#F3D27A'; x.font = '700 52px "Aref Ruqaa", serif'; x.fillText('☾ رجال الفجر', W - M - 36, M + 58);
+      x.fillStyle = '#fff'; x.font = '900 40px Cairo, sans-serif'; x.fillText('تقرير حضور صلاة الفجر', W - M - 36, M + 120);
+      x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '700 26px Cairo, sans-serif';
+      x.fillText(`${MQ()}${r.g !== 'all' ? ' · ' + grpName(r.g) : ''}`, W - M - 36, M + 168);
+      x.fillText(`${weekdayName(r.d)} ${greg(r.d)}${hijri(r.d) ? ' · ' + hijri(r.d) : ''}`, W - M - 36, M + 204);
+      // ملخص
+      const bx = [['حاضر', r.present.length, '#0E9F8F'], ['غائب', r.absent.length, '#C2410C'], ['المجموع', r.kids.length, '#13315C'], ['نسبة الحضور', ar(r.pct) + '٪', '#A8790E']];
+      const bw = (W - 2 * M - 3 * 20) / 4, by = M + hb + 26;
+      bx.forEach(([l, v, col], i) => { const X = W - M - (i + 1) * bw - i * 20; rrect(x, X, by, bw, 110, 18); x.fillStyle = '#F6F8FB'; x.fill(); x.strokeStyle = col; x.lineWidth = 3; x.stroke();
+        x.textAlign = 'center'; x.fillStyle = col; x.font = '900 44px Cairo, sans-serif'; x.fillText(typeof v === 'number' ? ar(v) : v, X + bw / 2, by + 42); x.fillStyle = '#4A5568'; x.font = '700 22px Cairo, sans-serif'; x.fillText(l, X + bw / 2, by + 84); });
+      y = by + 150;
+    } else y = M;
+    x.textAlign = 'center'; x.fillStyle = '#9AA3AF'; x.font = '600 18px Cairo, sans-serif';
+    x.fillText(`رجال الفجر · ${MQ()} · تقرير ${greg(r.d)} · صفحة ${ar(pageNo)}`, W / 2, H - 40);
+  };
+  const section = (title, list, col) => {
+    if (y + 70 + rowH > H - 90) newPage(false);
+    x.textAlign = 'right'; x.fillStyle = col; x.font = '900 32px Cairo, sans-serif'; x.fillText(title, W - M, y + 22);
+    x.fillStyle = col; x.fillRect(M, y + 50, W - 2 * M, 3); y += 70;
+    if (!list.length){ x.fillStyle = '#6B7280'; x.font = '700 24px Cairo, sans-serif'; x.fillText('—', W - M, y + 20); y += 60; return; }
+    let i = 0;
+    while (i < list.length){
+      const rowsFit = Math.max(1, Math.floor((H - 90 - y) / rowH));
+      const chunk = list.slice(i, i + rowsFit * 2);
+      chunk.forEach((k, j) => {
+        const colI = j < rowsFit ? 0 : 1, rowI = j % rowsFit;
+        const X = W - M - colI * (colW + colGap), Y = y + rowI * rowH;
+        if (rowI % 2 === 0){ x.fillStyle = '#F7F9FC'; x.fillRect(X - colW, Y, colW, rowH - 4); }
+        x.textAlign = 'center'; rrect(x, X - 74, Y + 6, 66, rowH - 16, 10); x.fillStyle = col; x.fill();
+        x.fillStyle = '#fff'; x.font = '800 22px Cairo, sans-serif'; x.fillText(ar(k.no), X - 41, Y + rowH / 2 - 1);
+        x.textAlign = 'right'; x.fillStyle = '#14213D'; fitText(x, k.name, colW - 110, 25, 700, 'Cairo, sans-serif'); x.fillText(k.name, X - 90, Y + rowH / 2 - 1);
+      });
+      const used = Math.min(rowsFit, Math.ceil(chunk.length / 2) > rowsFit ? rowsFit : Math.max(Math.min(chunk.length, rowsFit), 0));
+      i += chunk.length; y += (chunk.length > rowsFit ? rowsFit : chunk.length) * rowH + 30;
+      if (i < list.length) newPage(false);
+    }
+  };
+  newPage(true);
+  section(`✅ الحاضرون (${ar(r.present.length)})`, r.present, '#0E9F8F');
+  section(`❌ الغائبون (${ar(r.absent.length)})`, r.absent, '#C2410C');
+  pages.push(c.toDataURL('image/jpeg', .92));
+  return pdfFromJpegs(pages, W, H);
+}
+
 /* ---------- وضع المسح ---------- */
 let SCAN = null;
 async function scanMode(){
@@ -3120,7 +3222,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v41';
+const APP_VER = 'rijal-alfajr-v42';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
