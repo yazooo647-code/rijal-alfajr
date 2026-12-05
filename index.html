@@ -1650,6 +1650,7 @@ document.addEventListener('click', async e => {
       case 'migrate-in': closeModal(); migrateIn(); break;
       case 'to-app': toApp(); break;
       case 'bk-share': closeModal(); backupShare(); break;
+      case 'merge-in': mergeForm(); break;
       case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
@@ -1864,6 +1865,7 @@ function openSettings(){
       ${IS_OLD ? '<button class="btn-gold" data-act="migrate">🚚 نقل بياناتي للرابط الجديد</button>' : '<button class="btn-ghost" data-act="migrate-in">📥 استيراد من الرابط القديم</button>'}
       <button class="btn-gold" data-act="bk-share">📤 نسخة احتياطية على واتساب</button>
       <div class="nt-note" style="margin:-2px 0 8px;text-align:center">${bkAgo()} · بيذكّرك التطبيق كل يومين</div>
+      <button class="btn-ghost" data-act="merge-in">🤝 دمج من مشرف تاني</button>
       <button class="btn-ghost" id="st-export">⬇️ تصدير نسخة احتياطية</button>
       <button class="btn-ghost" id="st-import">⬆️ استيراد نسخة احتياطية</button>
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
@@ -2008,6 +2010,107 @@ function migrateIn(){
   $('#mg-go').addEventListener('click', async () => {
     try { const d = await unpackState($('#mg-code').value); closeModal(); await importState(d); }
     catch(e){ toast(e.message || 'رمز النقل غير صحيح', 'err'); }
+  });
+}
+/* ---------- دمج بيانات مشرف تاني (بدون حذف أي شي) ----------
+   الأولاد: نفس المعرّف أو نفس الاسم = نفس الولد؛ غير هيك ولد جديد.
+   الحضور: لكل يوم نجمع حضور الجوالين. الإعدادات: تبعنا، إلا الفاضي منها. */
+function planMerge(t){
+  t = upgradeState(Object.assign(defaultState(), t));
+  const mine = S.kids.filter(k => !k.demo), byId = new Map(mine.map(k => [k.id, k])), byName = new Map(mine.map(k => [normAr(k.name), k]));
+  const map = new Map(), add = [];
+  for (const k of t.kids.filter(k => !k.demo)){
+    const m = byId.get(k.id) || byName.get(normAr(k.name));
+    if (m) map.set(k.id, m.id); else { add.push(k); map.set(k.id, k.id); }
+  }
+  let marks = 0; const days = new Set();
+  for (const [d, ids] of Object.entries(t.att || {})){
+    if (!Array.isArray(ids)) continue;
+    const have = new Set(S.att[d] || []);
+    ids.forEach(id => { const m = map.get(id); if (m && !have.has(m)){ marks++; days.add(d); have.add(m); } });
+  }
+  const phones = t.kids.filter(k => k.phone && map.has(k.id) && byId.get(map.get(k.id)) && !byId.get(map.get(k.id)).phone).length;
+  const usedNo = new Set(S.kids.map(k => k.no)), renum = [];
+  for (const k of add){ if (!k.no || usedNo.has(k.no)) renum.push(k); else usedNo.add(k.no); }
+  return { t, map, add, marks, days: days.size, phones, renum, sameKey: !t.qrKey || !S.qrKey || t.qrKey === S.qrKey };
+}
+function applyMerge(P){
+  const { t, map, add } = P;
+  const used = new Set(S.kids.map(k => k.no));
+  for (const k of add){
+    const nk = Object.assign({}, k);
+    if (!nk.no || used.has(nk.no)) nk.no = nextNo();
+    used.add(nk.no);
+    if (nk.group && !S.groups.some(g => g.id === nk.group)){
+      const g = (t.groups || []).find(x => x.id === nk.group);
+      if (g && !S.groups.some(x => normAr(x.name) === normAr(g.name))) S.groups.push(Object.assign({}, g));
+      else if (g) nk.group = S.groups.find(x => normAr(x.name) === normAr(g.name)).id; else nk.group = '';
+    }
+    S.kids.push(nk);
+  }
+  for (const k of t.kids){ const m = S.kids.find(x => x.id === map.get(k.id)); if (m && !m.phone && k.phone) m.phone = k.phone; }
+  for (const [d, ids] of Object.entries(t.att || {})){
+    if (!Array.isArray(ids)) continue;
+    const arr = S.att[d] || (S.att[d] = []), have = new Set(arr);
+    ids.forEach(id => { const m = map.get(id); if (m && !have.has(m)){ arr.push(m); have.add(m); } });
+  }
+  for (const [d, ids] of Object.entries(t.sent || {})){
+    if (!Array.isArray(ids)) continue;
+    const arr = S.sent[d] || (S.sent[d] = []), have = new Set(arr);
+    ids.forEach(id => { const m = map.get(id); if (m && !have.has(m)){ arr.push(m); have.add(m); } });
+  }
+  for (const [id, c] of Object.entries(t.certs || {})){ const m = map.get(id); if (m && !S.certs[m]) S.certs[m] = c; }
+  for (const [id, b] of Object.entries(t.badges || {})){ const m = map.get(id); if (m) S.badges[m] = Object.assign({}, b, S.badges[m] || {}); }
+  ['mosque', 'imam', 'startDate', 'msgTpl'].forEach(f => { if (!S[f] && t[f]) S[f] = t[f]; });
+  if (!S.qrKey && t.qrKey) S.qrKey = t.qrKey;
+  endDemoIfReal();
+}
+function mergeForm(){
+  openModal(`<h3>🤝 دمج من مشرف تاني</h3>
+    <p class="msg">إذا في مشرف تاني بالمسجد سجّل حضور على جواله، اطلب منه يبعتلك «نسخة احتياطية» على الواتساب، واختارها هون. التطبيق بيضيف الأيام والأولاد الجداد يلي عنده، <b>بدون ما يمسح أي شي عندك</b>.</p>
+    <input type="file" id="mg-file" accept="application/json,.json,text/plain" hidden>
+    <button class="btn-gold" id="mg-pick">📂 اختر ملف المشرف</button>
+    <div class="err-msg" id="mg-err"></div>
+    <p class="nt-note">بعد الدمج: ابعت النسخة الجديدة للمشرف التاني، ويعمل هو «استيراد نسخة احتياطية»، فبيصير الجوالين متطابقين تماماً بنفس الأرقام.</p>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button></div>`);
+  $('#mg-pick').addEventListener('click', () => $('#mg-file').click());
+  $('#mg-file').addEventListener('change', ev => {
+    const f = ev.target.files[0]; if (!f) return; const r = new FileReader();
+    r.onload = () => {
+      try {
+        let d; const txt = String(r.result).trim();
+        d = JSON.parse(txt);
+        if (!d || !Array.isArray(d.kids) || typeof d.att !== 'object') throw new Error('الملف ليس نسخة احتياطية من رجال الفجر');
+        mergePreview(planMerge(d));
+      } catch(e){ $('#mg-err').textContent = e.message || 'تعذّرت قراءة الملف'; }
+    };
+    r.readAsText(f); ev.target.value = '';
+  });
+}
+function mergePreview(P){
+  const nothing = !P.add.length && !P.marks && !P.phones;
+  const other = P.t.mosque && S.mosque && normAr(P.t.mosque) !== normAr(S.mosque);
+  openModal(`<h3>🤝 شو رح ينضاف عندك</h3>
+    ${other ? `<div class="err-msg" style="display:block">⚠️ الملف لمسجد «${esc(P.t.mosque)}» وأنت مسجد «${esc(S.mosque)}» — تأكد إنه نفس المسجد.</div>` : ''}
+    <div class="ipreview">
+      <div>👦 أولاد جداد: <b>${ar(P.add.length)}</b></div>
+      <div>✅ حضور جديد: <b>${ar(P.marks)}</b> ${P.days ? `على ${ar(P.days)} ${P.days > 2 && P.days < 11 ? 'أيام' : 'يوم'}` : ''}</div>
+      ${P.phones ? `<div>📱 أرقام أهل ناقصة عندك: <b>${ar(P.phones)}</b></div>` : ''}
+      ${P.add.length ? `<small>${P.add.slice(0, 5).map(k => esc(k.name)).join('، ')}${P.add.length > 5 ? '…' : ''}</small>` : ''}
+    </div>
+    ${P.renum.length ? `<p class="nt-note">🔢 ${ar(P.renum.length)} من الأولاد الجداد رقمهم محجوز عندك، فرح ياخدوا أرقام جديدة: ${P.renum.slice(0, 4).map(k => esc(k.name)).join('، ')}${P.renum.length > 4 ? '…' : ''}. اطبع وساماتهم من هون بعد الدمج.</p>` : ''}
+    ${!P.sameKey ? `<p class="nt-note">ℹ️ جوال المشرف التاني إله «رمز وسامات» مختلف، فالوسامات يلي انطبعت من عنده ما بتنمسح هون. الأفضل يستورد هو نسختك بالبداية ويطبع منها.</p>` : ''}
+    <p class="nt-note">ما رح ينحذف أي ولد أو حضور عندك.</p>
+    <div class="row"><button class="btn-ghost" data-act="modal-close">إلغاء</button><button class="btn-gold" id="mg-go" ${nothing ? 'disabled' : ''}>${nothing ? 'ما في شي جديد' : '🤝 ادمج'}</button></div>`);
+  const go = $('#mg-go'); if (go) go.addEventListener('click', () => {
+    const backup = JSON.stringify(S);
+    try { applyMerge(P); } catch(e){ S = JSON.parse(backup); toast('تعذّر الدمج', 'err'); return; }
+    if (!save()){ S = JSON.parse(backup); return; }
+    track('event/merge', 'دمج من مشرف');
+    openModal(`<h3>✅ تم الدمج</h3>
+      <p class="msg">انضاف ${ar(P.add.length)} ولد و${ar(P.marks)} حضور. هلق ابعت النسخة الجديدة للمشرف التاني، ويعمل عنده <b>«استيراد نسخة احتياطية»</b>، مشان يصير الجوالين متطابقين بنفس الأرقام والوسامات.</p>
+      <div class="row"><button class="btn-ghost" data-act="modal-close">تم</button><button class="btn-gold" data-act="bk-share">📤 ابعت النسخة للمشرف</button></div>`);
+    render();
   });
 }
 /* ---------- نسخة احتياطية كل يومين على واتساب ----------
