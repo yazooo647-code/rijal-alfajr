@@ -94,6 +94,7 @@ body{overflow-x:hidden}
 .msgst-k{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .msgst-k span{font-size:13px;background:#F5F7FA;border-radius:10px;padding:6px 10px}
 .msgst-k b{font-size:15px}
+.unreg{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#FFF8E6;border:1px solid rgba(201,162,39,.5);color:#6B5A1E;font-size:14px;font-weight:700;line-height:1.7}
 </style>
 </head>
 <body>
@@ -173,10 +174,12 @@ const EV = {
 };
 function sumPath(path){ const h = data.hits.find(x => x.path === path || x.path === '/' + path); return h ? h.count : 0; }
 function seriesOf(path){ const h = data.hits.find(x => x.path === path || x.path === '/' + path); const m = {}; (h ? h.stats : []).forEach(s => m[s.day] = s.daily); return m; }
+/* المساجد تنعرض دايماً من أطول فترة متوفرة (سنة)، مهما كانت الفترة المختارة — مشان ما يختفي مسجد عرّف بنفسه قبل أسبوعين */
+function allHits(){ const P = (decoded && decoded.periods) || {}; const k = Object.keys(P).map(Number).sort((a, b) => b - a)[0]; return (k && P[k]) || data.hits; }
 function mosques(){
   const hidden = ls.get(HK, []);
   const map = new Map();
-  data.hits.filter(h => /^\/?mosque\//.test(h.path)).forEach(h => {
+  allHits().filter(h => /^\/?mosque\//.test(h.path)).forEach(h => {
     const parts = h.path.replace(/^\/?mosque\//, '').split('/');
     const city = parts[0] || '—', name = parts.slice(1).join('/') || '—';
     const t = (h.title || '').split(' — ');
@@ -193,6 +196,19 @@ function mosques(){
     map.set(key, Object.assign(prev, { snap: v, last: v.date > prev.last ? v.date : prev.last }));
   });
   return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => b.last.localeCompare(a.last));
+}
+/* كم جهاز سجّل حضور بآخر يوم، وكم منهم مسجد معرّف — الفرق = مساجد شغّالة بس ما عرّفت عن حالها */
+function unregEstimate(){
+  const snapBy = {}, regBy = {};
+  allHits().forEach(h => {
+    let m = /^\/?snap\/(\d{4}-\d\d-\d\d)\/\d+\/\d+$/.exec(h.path); if (m){ snapBy[m[1]] = (snapBy[m[1]] || 0) + h.count; return; }
+    m = /^\/?msnap\/.*\/(\d{4}-\d\d-\d\d)\/\d+\/\d+\/\d+$/.exec(h.path); if (m) regBy[m[1]] = (regBy[m[1]] || 0) + h.count;
+  });
+  const ds = Object.keys(snapBy).sort().slice(-7);
+  if (!ds.length) return null;
+  const max = ds.reduce((a, d) => Math.max(a, snapBy[d] - (regBy[d] || 0)), 0);
+  const last = ds[ds.length - 1];
+  return { last, total: snapBy[last], reg: regBy[last] || 0, maxUnreg: Math.max(0, max) };
 }
 function fmtDay(d){ try { return new Intl.DateTimeFormat('ar-SY-u-nu-arab', { day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00:00')); } catch(e){ return d; } }
 
@@ -215,7 +231,7 @@ function kidsStats(){
 }
 function mosqueSnaps(){
   const map = new Map();
-  data.hits.forEach(h => {
+  allHits().forEach(h => {
     const m = /^\/?msnap\/(.*)\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)\/(\d+)$/.exec(h.path); if (!m) return;
     const parts = m[1].split('/'); const city = parts[0] || '—', name = parts.slice(1).join('/') || '—';
     const key = name + '|' + city, prev = map.get(key);
@@ -320,10 +336,11 @@ function render(){
     </div>
 
     <div class="card"><h2>المساجد التي عرّفت بنفسها</h2>
-      <p class="lead">الأحدث أولاً. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
+      <p class="lead">كل المساجد يلي عرّفت بنفسها (من أول ما بلّشنا)، الأحدث أولاً. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
+      ${(() => { const u = unregEstimate(); return u && u.maxUnreg > 0 ? `<div class="unreg">⚠️ بآخر أسبوع في لحد <b>${ar(u.maxUnreg)}</b> ${u.maxUnreg > 2 && u.maxUnreg < 11 ? 'مساجد' : 'مسجد'} عم تسجّل حضور بس <b>ما عرّفت عن حالها</b>، فما بتبين بالقائمة. (${fmtDay(u.last)}: ${ar(u.total)} جهاز سجّل حضور، منهم ${ar(u.reg)} معرّف)</div>` : ''; })()}
       ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الأولاد</th><th>آخر فجر</th><th>شهادات</th><th>آخر تحديث</th><th></th></tr></thead><tbody>
         ${ms.map(m => `<tr><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
-      </tbody></table>` : `<div class="empty">لم يعرّف أي مسجد بنفسه في هذه الفترة بعد.</div>`}
+      </tbody></table>` : `<div class="empty">لم يعرّف أي مسجد بنفسه بعد.</div>`}
     </div>
 
     <div class="card"><h2>النشاط اليومي</h2>

@@ -1271,7 +1271,8 @@ async function checkAnnounce(){
     // رسالة لمستخدمي الرابط على أندرويد فقط (ليست داخل التطبيق ولا على الآيفون)
     if (a.androidWeb && (!IS_ANDROID || IS_TWA || !hasReal())) return;
     const seen = lsGet('rijalAlFajr.ann', []);
-    if (seen.includes(a.id)) return;
+    const seenId = a.repeatDaily ? a.id + '@' + todayKey() : a.id;   // repeatDaily: يرجع يطلع كل يوم لحد ما ينفّذ (مثلاً: عرّفنا بمسجدك)
+    if (seen.includes(seenId)) return;
     if (a.cta === 'register' && S.registered && !a.includeRegistered) return;
     if (S.demo && a.skipDemo !== false) return;           // لا نزعج من يجرّب التطبيق لأول مرة
     if ($('#modal-root').classList.contains('open')) { setTimeout(checkAnnounce, 20000); return; }
@@ -1280,7 +1281,7 @@ async function checkAnnounce(){
       a = Object.assign({}, a, { title: a.titleRegistered || a.title, body: a.bodyRegistered || a.body, cta: a.ctaRegistered || 'none' });
     }
     const req = !!a.required && a.link && /^https:\/\//i.test(a.link);
-    if (!req){ seen.push(a.id); lsSet('rijalAlFajr.ann', seen); }
+    if (!req){ seen.push(seenId); lsSet('rijalAlFajr.ann', seen.slice(-80)); }
     track('event/announce-shown', 'عرض رسالة: ' + a.id);
     annTrack(a.id, 'shown');
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
@@ -3009,6 +3010,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
   }
   setTimeout(trackLaunch, 1500);
   setTimeout(backupPrompt, 6000);
+  // المساجد المعرّفة: نبعت أرقام آخر يوم حضور إذا ما انبعتت (مشان تبين باللوحة حتى لو ما حفظت اليوم)
+  setTimeout(() => { try { if (S.registered && hasReal()){ const ds = Object.keys(S.att).filter(d => Array.isArray(S.att[d]) && S.att[d].length).sort(); const d = ds[ds.length - 1]; if (d) sendSnapshot(d, S.att[d].length); } } catch(e){} }, 4000);
   setTimeout(checkAnnounce, 2500);   // على الرابطين (القديم ينتظر إغلاق رسالة النقل أولاً)
   initPush();
   // فتح نافذة «عرّفنا بمسجدك» مباشرة عند الضغط على إشعار يحمل ?register=1
