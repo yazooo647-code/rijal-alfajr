@@ -3109,6 +3109,21 @@ function endScan(){
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
+/* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
+const APP_VER = 'rijal-alfajr-v39';
+let verAt = 0;
+async function checkVersion(){
+  if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
+  try {
+    const t = await (await fetch('sw.js?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = /const CACHE = '([^']+)'/.exec(t);
+    if (!m || m[1] === APP_VER) return;
+    if (UI.dirty || SCAN || $('#modal-root').classList.contains('open')) return;   // ما منقطع شغل الشيخ
+    persistDraft(); location.reload();
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+setInterval(checkVersion, 3 * 3600e3);
 
 document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) track('event/privacy-open'); });
 (function init(){

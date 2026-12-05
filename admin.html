@@ -94,7 +94,8 @@ body{overflow-x:hidden}
 .msgst-k{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .msgst-k span{font-size:13px;background:#F5F7FA;border-radius:10px;padding:6px 10px}
 .msgst-k b{font-size:15px}
-.mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.mchips span{padding:6px 12px;border-radius:20px;background:#F1F4F8;font-weight:800;font-size:14px}.mchips .ok{background:#E6F6F2;color:#0E6B5F}.mchips .no{background:#FFF4DC;color:#8A6A10}
+.mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.mchips span{padding:6px 12px;border-radius:20px;background:#F1F4F8;font-weight:800;font-size:14px}.mchips .ok{background:#E6F6F2;color:#0E6B5F}.mchips .old{background:#EEF1F6;color:#4A5568}.st.old{color:#6B7280}
+.mchips .no{background:#FFF4DC;color:#8A6A10}
 .st{font-size:12.5px;font-weight:800;white-space:nowrap}.st.ok{color:#0E7C72}.st.no{color:#A8790E}tr.anon td{background:#FFFBF0}
 .unreg{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#FFF8E6;border:1px solid rgba(201,162,39,.5);color:#6B5A1E;font-size:14px;font-weight:700;line-height:1.7}
 </style>
@@ -206,6 +207,23 @@ function mosques(){
     if (named){ const [name, city] = named.split('|'); attach(named, v, { name, city }); }
     else attach('anon|' + m[1], v, { name: 'مسجد غير معرّف', city: 'رمز: ' + m[1].toUpperCase(), anon: true, mid: m[1] });
   });
+  // أجهزة بإصدار قديم: لقطات snap (عدد أولاد/حاضرين) ما إلها مقابل باسم أو رمز بنفس اليوم
+  const from7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const want = {}, have = {};
+  const bump = (o, d, kp, n) => { const m = o[d] || (o[d] = {}); m[kp] = (m[kp] || 0) + n; };
+  allHits().forEach(h => {
+    let m = /^\/?snap\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)$/.exec(h.path); if (m){ if (m[1] >= from7) bump(want, m[1], m[2] + '/' + m[3], h.count); return; }
+    m = /^\/?(?:msnap\/.*|asnap\/[a-z0-9]+)\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)\/\d+$/.exec(h.path); if (m && m[1] >= from7) bump(have, m[1], m[2] + '/' + m[3], h.count);
+  });
+  const old = new Map();   // حسب عدد الأولاد (ثابت تقريباً لكل مسجد)
+  Object.keys(want).sort().forEach(d => Object.entries(want[d]).forEach(([kp, n]) => {
+    const left = n - ((have[d] || {})[kp] || 0); if (left <= 0) return;
+    const [k, p] = kp.split('/').map(Number);
+    if (map.size && [...map.values()].some(x => x.snap && x.snap.k === k && x.snap.date >= d)) return;   // نفس المسجد صار معروف
+    const key = 'old|' + k, prev = old.get(key);
+    if (!prev || d >= prev.snap.date) old.set(key, { key, name: 'مسجد بإصدار قديم', city: `فيه ${ar(k)} ولد`, kids: '—', anon: true, old: true, last: d, first: d, snap: { date: d, k, p, c: 0 } });
+  }));
+  old.forEach((v, k) => map.set(k, v));
   return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => (b.last || '').localeCompare(a.last || ''));
 }
 /* كم جهاز سجّل حضور بآخر يوم، وكم منهم مسجد معرّف — الفرق = مساجد شغّالة بس ما عرّفت عن حالها */
@@ -347,11 +365,11 @@ function render(){
     </div>
 
     <div class="card"><h2>🕌 كل المساجد يلي عم تستخدم التطبيق</h2>
-      ${(() => { const named = ms.filter(m => !m.anon).length, anon = ms.length - named; return `<div class="mchips"><span>المجموع <b>${ar(ms.length)}</b></span><span class="ok">✅ معرّفة <b>${ar(named)}</b></span><span class="no">⚠️ ما عرّفت عن حالها <b>${ar(anon)}</b></span></div>`; })()}
+      ${(() => { const named = ms.filter(m => !m.anon).length, oldN = ms.filter(m => m.old).length, anon = ms.length - named - oldN; return `<div class="mchips"><span>المجموع <b>${ar(ms.length)}</b></span><span class="ok">✅ معرّفة <b>${ar(named)}</b></span><span class="no">⚠️ ما عرّفت عن حالها <b>${ar(anon)}</b></span>${oldN ? `<span class="old">📵 بإصدار قديم <b>${ar(oldN)}</b></span>` : ''}</div>`; })()}
       <p class="lead">من كل الروابط والتطبيق، من أول ما بلّشنا، الأحدث نشاطاً أولاً. المسجد يلي ما عرّف عن حاله بيبين برمز عشوائي لحتى يعرّف. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
-      ${(() => { const u = unregEstimate(); return u && u.maxUnreg > 0 ? `<div class="unreg">ℹ️ بآخر أسبوع في لحد <b>${ar(u.maxUnreg)}</b> ${u.maxUnreg > 2 && u.maxUnreg < 11 ? 'أجهزة' : 'جهاز'} سجّلت حضور بإصدار قديم من التطبيق، فما بتبين بالقائمة لحتى يتحدّث التطبيق عندهم.</div>` : ''; })()}
+      ${ms.some(m => m.old) ? `<div class="unreg">📵 «مسجد بإصدار قديم»: مسجد سجّل حضور بآخر أسبوع بنسخة قديمة من التطبيق (غالباً التطبيق ضل مفتوح بالخلفية على الجوال)، فما بنعرف اسمه ولا رمزه لسا — بنعرف بس عدد أولاده وحضوره. أول ما يتحدّث التطبيق عنده بيتحوّل لحاله لاسم المسجد أو لرمز.</div>` : ''}
       ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الحالة</th><th>الأولاد</th><th>آخر فجر</th><th>شهادات</th><th>آخر نشاط</th><th></th></tr></thead><tbody>
-        ${ms.map(m => `<tr class="${m.anon ? 'anon' : ''}"><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td>${m.anon ? '<span class="st no">⚠️ غير معرّف</span>' : '<span class="st ok">✅ معرّف</span>'}</td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
+        ${ms.map(m => `<tr class="${m.anon ? 'anon' : ''}"><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td>${m.old ? '<span class="st old">📵 إصدار قديم</span>' : m.anon ? '<span class="st no">⚠️ غير معرّف</span>' : '<span class="st ok">✅ معرّف</span>'}</td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">ما في مساجد لسا.</div>`}
     </div>
 
