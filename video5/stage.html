@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../video/fonts/fonts.css">
+<script src="../video/lib.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:540px;height:675px;overflow:hidden;background:#0A1230;font-family:Cairo,sans-serif;color:#fff}
+#stage{position:relative;width:540px;height:675px;overflow:hidden}
+.sc{position:absolute;inset:0;display:none}
+.abs{position:absolute}
+.ruqaa{font-family:'Aref Ruqaa',serif}
+.gold{color:#F3D27A}
+.goldg{background:linear-gradient(180deg,#FFF1C2,#E9C25A 55%,#B8872B);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* المشهد الافتتاحي */
+#sky{position:absolute;inset:0}
+.ttl{position:absolute;left:0;right:0;text-align:center}
+/* الفصول */
+.bg{position:absolute;inset:0}
+.glow{position:absolute;left:-120px;right:-120px;bottom:-260px;height:620px;border-radius:50%;background:radial-gradient(closest-side,rgba(246,168,92,.55),rgba(246,168,92,0))}
+.pattern{position:absolute;inset:0;opacity:.06;background-image:radial-gradient(circle at 20px 20px,#fff 1.2px,transparent 1.6px);background-size:40px 40px}
+.topbar{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:center}
+.topbar .brand{font-family:'Aref Ruqaa',serif;font-size:24px;color:#F3D27A}
+.dots{display:flex;gap:6px;direction:ltr}
+.dots i{width:7px;height:7px;border-radius:7px;background:rgba(255,255,255,.22);display:block}
+.dots i.on{width:22px;background:#F3D27A}
+.num{position:absolute;right:24px;top:52px;font-family:'Aref Ruqaa',serif;font-size:118px;line-height:1;color:transparent;-webkit-text-stroke:2px #F3D27A}
+.htxt{position:absolute;right:112px;left:26px;top:70px}
+.htxt h2{font-size:31px;font-weight:900;line-height:1.3}
+.htxt p{font-size:15.5px;font-weight:600;color:#D3DBEA;line-height:1.75;margin-top:6px}
+.phone{position:absolute;left:133px;top:214px;width:274px;height:593px;border-radius:42px;background:#0b1020;padding:8px;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 1.5px rgba(243,210,122,.35)}
+.screen{position:relative;width:258px;height:577px;border-radius:35px;overflow:hidden;background:#f4f6f9}
+.screen img{position:absolute;left:0;top:0;width:258px;opacity:0}
+.notch{position:absolute;z-index:5;top:6px;left:50%;transform:translateX(-50%);width:62px;height:16px;border-radius:10px;background:#0b1020}
+.tap{position:absolute;z-index:6;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #F3D27A;background:rgba(243,210,122,.28);opacity:0}
+.badge{position:absolute;padding:9px 14px;border-radius:14px;background:rgba(10,18,48,.92);border:1.5px solid rgba(243,210,122,.6);font-size:14px;font-weight:800;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.4);white-space:nowrap;opacity:0}
+.badge b{color:#F3D27A}
+/* الختام */
+.cta{position:absolute;left:40px;right:40px;padding:14px;border-radius:18px;text-align:center;background:rgba(10,18,48,.82);border:1.5px solid rgba(243,210,122,.55)}
+.cta small{display:block;font-size:14px;color:#CFD8E8;font-weight:700}
+.cta b{display:block;direction:ltr;font-size:21px;font-weight:900;color:#F3D27A}
+</style></head>
+<body><div id="stage"></div>
+<script>
+const $ = s => document.querySelector(s);
+const p = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const M = { k_imp:[308,252], i_add:[106,883], g_move:[103,736], g_pick:[195,412], a_all:[145,104], a_q:[195,215], a_row:[195,767], n_send:[195,320], c_all:[195,260] };
+const SC = [
+  { id:'open', dur:5.4 },
+  { ch:1, dur:5.6, title:'أضف الأسماء بثوانٍ', sub:'اكتبها بيدك، أو ارفع ملف Excel كما هو.. والتطبيق يرتّبها ويتجاهل المكرّر', shots:[['k0',0],['i0',1.5]], taps:[[M.k_imp,1.1]], badge:['📥 استيراد من <b>Excel</b>', 2.4] },
+  { ch:2, dur:5.4, title:'وزّعهم على مجموعات', sub:'الأشبال، الفتيان.. حدّد عدة أولاد وانقلهم دفعة واحدة', shots:[['g0',0],['g1',2.2]], taps:[[M.g_move,1.7],[M.g_pick,3.4]], badge:['🗂️ <b>تحديد متعدد</b> ونقل بضغطة', 0.8] },
+  { ch:3, dur:6.4, title:'تفقّد الحضور بعد الفجر', sub:'اكتب رقم الولد واضغط «تم».. أو «الكل حاضر» بضغطة، ومعها زر تراجع', shots:[['a0',0],['a1',1.1],['a2',2.1],['a3',3.7]], taps:[[M.a_q,0.8],[M.a_all,3.3]], badge:['🔢 بحث <b>برقم الولد</b>', 1.2] },
+  { ch:4, dur:5.2, title:'بشارة لأهل كل ولد', sub:'رسالة واتساب جاهزة: «ابنكم صلّى الفجر في المسجد اليوم»', shots:[['n0',0]], taps:[[M.n_send,1.6],[[195,420],2.6]], badge:['💬 أنت تضغط <b>إرسال</b> بنفسك', 2.2] },
+  { ch:5, dur:5.4, title:'سلاسل وأوسمة ولوحة أبطال', sub:'كل ولد يرى تقدّمه نحو الأربعين.. فيتسابقون إلى المسجد', shots:[['b0',0],['kp',2.4]], taps:[[[195,740],2.0]], badge:['🔥 <b>٧ أيام</b> متتالية', 3.1] },
+  { ch:6, dur:5.6, title:'شهادة الأربعين', sub:'شهادة تكريم فاخرة باسم كل بطل.. واطبعها كلها في ملف واحد', shots:[['c1',0],['c0',2.6]], taps:[[M.c_all,3.6]], badge:['🏆 <b>صفحة</b> لكل بطل', 4.0] },
+  { ch:7, dur:5.2, title:'بياناتك على جوالك فقط', sub:'لا خادم ولا حسابات ولا أحد يملك نسخة منها.. ويعمل بلا إنترنت', shots:[['p0',0]], taps:[], badge:['🔒 <b>مجاني</b> · بلا إعلانات', 1.6] },
+  { id:'outro', dur:6.2 }
+];
+// تعديل المدد من الرابط ?d=4.2,5,...
+try { const d = new URLSearchParams(location.search).get('d'); if (d) d.split(',').forEach((v, i) => { if (SC[i] && +v) SC[i].nd = +v; }); } catch(e){}
+
+/* ---------- رسم ولد يمشي (ظل) ---------- */
+function kid(x, y, s, ph, walking, cap){
+  const sw = walking ? Math.sin(ph) : 0, bob = walking ? Math.abs(Math.cos(ph)) * 2.2 : 0;
+  const leg = a => `<rect x="-2.6" y="0" width="5.2" height="19" rx="2.6" transform="translate(0 -18) rotate(${a})"/>`;
+  const arm = a => `<rect x="-2.1" y="0" width="4.2" height="17" rx="2.1" transform="translate(0 -46) rotate(${a})"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})" fill="#0B1533" stroke="#F3C66B" stroke-width="1.3" stroke-opacity=".85">
+    ${leg(26 * sw)}${leg(-26 * sw)}
+    <g transform="translate(0 ${-bob})">
+      ${arm(-30 * sw)}
+      <path d="M-10 -50Q0 -55 10 -50L13 -14H-13Z"/>
+      <circle cx="0" cy="-60" r="8.5"/>
+      ${cap ? '<path d="M-8.6 -63Q0 -73 8.6 -63Z" fill="#E9EEF8" opacity=".9"/>' : ''}
+      ${arm(30 * sw)}
+    </g></g>`;
+}
+const addLast = (svg, extra) => { const i = svg.lastIndexOf('</svg>'); return svg.slice(0, i) + extra + svg.slice(i); };
+function streetSVG(t, dawn){
+  const sky = dawn
+    ? `<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B2556"/><stop offset=".55" stop-color="#6B4C7A"/><stop offset=".85" stop-color="#E08A5B"/><stop offset="1" stop-color="#F6C27A"/></linearGradient>`
+    : `<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070D26"/><stop offset=".6" stop-color="#16224F"/><stop offset=".82" stop-color="#4A3C6E"/><stop offset="1" stop-color="#9A6A72"/></linearGradient>`;
+  const houses = [[372,470,62,70],[430,455,48,85],[474,478,70,62],[520,462,50,78]].map(([x,y,w,h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#0a1230"/><rect x="${x+w/2-5}" y="${y+16}" width="10" height="13" rx="2" fill="#F6C46A" opacity="${dawn ? .35 : .8}"/>`).join('');
+  const lamp = x => `<rect x="${x}" y="452" width="3" height="88" fill="#0a1230"/><circle cx="${x+1.5}" cy="452" r="5" fill="#FFE3A0"/><circle cx="${x+1.5}" cy="452" r="26" fill="#FFD68A" opacity=".16"/>`;
+  return `<svg width="540" height="675" viewBox="0 0 540 675"><defs>${sky}
+    <radialGradient id="door" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFD98A" stop-opacity=".75"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>
+    <rect width="540" height="675" fill="url(#sk)"/>
+    <g opacity="${dawn ? .25 : 1}">${starsSVG(70, 540, 380, 11)}</g>
+    ${dawn ? `<circle cx="452" cy="${500 - 70 * eo(p(t, 0, 3.5))}" r="40" fill="#FFE1A0" opacity=".95"/><circle cx="452" cy="${500 - 70 * eo(p(t, 0, 3.5))}" r="95" fill="#FFD98A" opacity=".2"/>`
+      : `<g transform="translate(90 92)"><circle r="26" fill="#FFF1C9"/><circle cx="11" cy="-7" r="23" fill="#0B1534"/></g>`}
+    <svg x="-20" y="333" width="400" height="207" viewBox="0 0 600 310">${mosqueShape('m' + (dawn ? 'd' : 'n'))}</svg>
+    <ellipse cx="180" cy="525" rx="70" ry="40" fill="url(#door)" opacity="${.5 + .5 * Math.sin(t * 3) * .2}"/>
+    ${houses}${lamp(350)}${lamp(500)}
+    <rect y="538" width="540" height="137" fill="#050a1c"/>
+    <rect y="538" width="540" height="3" fill="#F6C46A" opacity=".25"/>
+  </svg>`;
+}
+
+/* ---------- بناء المشاهد ---------- */
+let html = '';
+SC.forEach((s, i) => {
+  if (s.id === 'open'){
+    html += `<div class="sc" id="sc${i}"><div id="o_bg" class="abs" style="inset:0"></div>
+      <div class="ttl" id="o_a" style="top:96px"><div style="font-size:19px;font-weight:700;color:#E3E9F5">كل فجر.. خطوات صغيرة إلى المسجد</div></div>
+      <div class="ttl" id="o_b" style="top:150px"><div class="ruqaa goldg" style="font-size:86px;line-height:1.35">رجال الفجر</div>
+        <div style="font-size:20px;font-weight:800;margin-top:2px">التطبيق المجاني لإمام المسجد</div></div></div>`;
+  } else if (s.id === 'outro'){
+    html += `<div class="sc" id="sc${i}"><div id="z_bg" class="abs" style="inset:0"></div>
+      <div class="ttl" id="z_a" style="top:58px"><div class="ruqaa goldg" style="font-size:78px;line-height:1.35">رجال الفجر</div>
+        <div style="font-size:18px;font-weight:800;color:#fff">مجاني بالكامل · بلا حساب · صدقة جارية</div></div>
+      <div class="cta" id="z_u" style="top:250px"><small>حمّله الآن وابدأ حملة الفجر في مسجدك</small><b>rijal-alfajr.github.io/download</b></div>
+      <div class="cta" id="z_w" style="top:350px;padding:10px"><small>لأي استفسار أو إضافة لمسجدكم عبر واتساب</small><b style="font-size:19px;color:#fff">+963 933 029 074</b></div>
+      <div class="ttl" id="z_c" style="top:600px;font-size:14px;font-weight:700;color:#FFF3DA">✦ صدقة جارية من تطوير شركة <b style="color:#FFE08A">MZ GOLDEN</b> ✦</div></div>`;
+  } else {
+    const imgs = s.shots.map(([n]) => `<img data-s="${n}" src="shots/${n}.jpg">`).join('');
+    const taps = s.taps.map((_, j) => `<div class="tap" data-t="${j}"></div>`).join('');
+    html += `<div class="sc" id="sc${i}"><div class="bg"></div><div class="pattern"></div><div class="glow"></div>
+      <div class="topbar"><div class="dots">${[1,2,3,4,5,6,7].map(n => `<i class="${n === s.ch ? 'on' : ''}"></i>`).join('')}</div><div class="brand">رجال الفجر</div></div>
+      <div class="num">${ar(s.ch)}</div>
+      <div class="htxt"><h2>${s.title}</h2><p>${s.sub}</p></div>
+      <div class="phone"><div class="screen"><div class="notch"></div>${imgs}${taps}</div></div>
+      <div class="badge" style="left:22px;top:${s.ch % 2 ? 500 : 410}px">${s.badge[0]}</div></div>`;
+  }
+});
+$('#stage').innerHTML = html;
+const SCALE = 258 / 390;
+const dur = s => s.nd || s.dur;
+
+/* ---------- رسم إطار ---------- */
+function frame(i, t){
+  document.querySelectorAll('.sc').forEach((e, j) => e.style.display = j === i ? 'block' : 'none');
+  const s = SC[i], D = dur(s), k = s.dur / D, T = t * k; // T = الزمن على المقياس الأصلي
+  const root = $('#sc' + i);
+  const out = 1 - p(t, D - .35, D);
+  if (s.id === 'open'){
+    const targets = [240, 282, 322, 362], starts = [610, 665, 720, 780];
+    let kids = '';
+    targets.forEach((tx, j) => {
+      const prog = eio(p(T, .0 + j * .12, 3.3 + j * .12));
+      const x = starts[j] + (tx - starts[j]) * prog, walking = prog < 1;
+      kids += kid(x, 540, [1.4, 1.22, 1.32, 1.12][j], T * 9 + j * 1.7, walking, j % 2 === 0);
+    });
+    $('#o_bg').innerHTML = addLast(streetSVG(T, false), `<g>${kids}</g>`);
+    const a = $('#o_a'); a.style.opacity = p(T, .3, .9) * (1 - p(T, 2.4, 2.8)); a.style.transform = `translateY(${(1 - eo(p(T, .3, .9))) * 14}px)`;
+    const b = $('#o_b'); const kb = eo(p(T, 2.6, 3.4)); b.style.opacity = kb; b.style.transform = `translateY(${(1 - kb) * 20}px) scale(${.94 + .06 * kb})`;
+    root.style.opacity = out;
+    return;
+  }
+  if (s.id === 'outro'){
+    let kids = '';
+    [240, 282, 322, 362].forEach((x, j) => { kids += kid(x, 540, [1.4, 1.22, 1.32, 1.12][j], 0, false, j % 2 === 0); });
+    $('#z_bg').innerHTML = addLast(streetSVG(T, true), `<g>${kids}</g><rect width="540" height="675" fill="#0a1230" opacity=".25"/>`);
+    [['z_a', .2], ['z_u', .9], ['z_w', 1.5], ['z_c', 2.1]].forEach(([id, st]) => { const e = $('#' + id), q = eo(p(T, st, st + .6)); e.style.opacity = q; e.style.transform = `translateY(${(1 - q) * 18}px)`; });
+    root.style.opacity = 1;
+    return;
+  }
+  // فصل: الخلفية تزداد دفئاً من فصل لآخر (من الليل إلى الفجر)
+  const c = (s.ch - 1) / 6;
+  root.querySelector('.bg').style.background = `linear-gradient(180deg, hsl(${228 - 6 * c} ${55 - 5 * c}% ${9 + 4 * c}%) 0%, hsl(${236 - 30 * c} ${45}% ${14 + 8 * c}%) 70%, hsl(${250 + 135 * c} ${38 + 22 * c}% ${20 + 14 * c}%) 100%)`;
+  root.querySelector('.glow').style.opacity = .35 + .65 * c;
+  const num = root.querySelector('.num'), kn = eo(p(T, 0, .6));
+  num.style.opacity = kn * out; num.style.transform = `translateX(${(1 - kn) * 30}px)`;
+  const hx = root.querySelector('.htxt'), kh = eo(p(T, .15, .75));
+  hx.style.opacity = kh * out; hx.style.transform = `translateY(${(1 - kh) * 16}px)`;
+  const ph = root.querySelector('.phone'), kp = eo(p(T, .1, .9));
+  ph.style.opacity = kp * out; ph.style.transform = `translateY(${(1 - kp) * 90 + (1 - out) * 30}px) rotate(${(1 - kp) * -5}deg)`;
+  // تبديل لقطات الشاشة
+  const imgs = root.querySelectorAll('.screen img');
+  let cur = 0; s.shots.forEach(([, st], j) => { if (T >= st) cur = j; });
+  imgs.forEach((im, j) => {
+    let o = 0;
+    if (j === cur) o = j === 0 ? 1 : p(T, s.shots[j][1], s.shots[j][1] + .25);
+    else if (j === cur - 1) o = 1;
+    im.style.opacity = o; im.style.zIndex = j === cur ? 2 : 1;
+  });
+  // لمسات الإصبع
+  root.querySelectorAll('.tap').forEach((tp, j) => {
+    const [[x, y], at] = s.taps[j]; const q = p(T, at - .25, at + .35);
+    tp.style.left = (x * SCALE) + 'px'; tp.style.top = Math.min(y * SCALE, 450) + 'px';
+    tp.style.opacity = q > 0 && q < 1 ? Math.sin(q * Math.PI) : 0;
+    tp.style.transform = `scale(${.6 + .7 * q})`;
+  });
+  const bd = root.querySelector('.badge'), kb = eo(p(T, s.badge[1], s.badge[1] + .45));
+  bd.style.opacity = kb * out; bd.style.transform = `translateX(${(1 - kb) * -24}px)`;
+}
+window.SC = SC; window.frame = frame;
+</script></body></html>

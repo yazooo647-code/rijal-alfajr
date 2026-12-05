@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:540px;height:960px;overflow:hidden;background:#050f22;font-family:'Cairo',sans-serif;color:#fff}
+#stage{position:relative;width:540px;height:960px;overflow:hidden}
+.L{position:absolute}
+#bg{inset:0;background:linear-gradient(180deg,#040c1c 0%,#0B2545 40%,#172a57 66%,#3d3563 84%,#8a5a55 100%)}
+#pat{inset:0;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23C9A227' stroke-width='1'%3E%3Crect x='20' y='20' width='24' height='24'/%3E%3Crect x='20' y='20' width='24' height='24' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3Cpath d='M0 0L15 15M64 0L49 15M0 64L15 49M64 64L49 49'/%3E%3C/g%3E%3C/svg%3E");background-size:60px}
+#glow{left:50%;bottom:-120px;width:900px;height:420px;margin-left:-450px;background:radial-gradient(ellipse at center,rgba(243,198,107,.55),rgba(201,162,39,.15) 40%,transparent 70%)}
+#stars{inset:0;width:540px;height:960px}
+#moon{width:120px;height:120px}
+#mosque{left:0;bottom:0;width:540px;height:225px}
+#fade{inset:0;background:#050f22;pointer-events:none;z-index:50}
+.sc{position:absolute;inset:0;display:none;z-index:5}
+.t{position:absolute;left:30px;right:30px;text-align:center}
+.h1{font-size:40px;font-weight:900;line-height:1.4;text-shadow:0 4px 20px rgba(0,0,0,.5)}
+.h2{font-size:24px;font-weight:700;color:#C9D4E6;line-height:1.6}
+.gold{background:linear-gradient(180deg,#FBEDB5 0%,#E2C057 50%,#A8841A 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#E2C057}
+.ruqaa{font-family:'Aref Ruqaa',serif;font-weight:700}
+.teal{color:#7FD8CC}
+/* بطاقة الخطوة */
+.cap{position:absolute;top:58px;left:28px;right:28px;display:flex;gap:14px;align-items:center}
+.num{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:900;color:#2a1f02;
+  background:linear-gradient(135deg,#9C7A12,#E9CF74 35%,#C9A227 60%,#F3DD8A);box-shadow:0 0 0 4px rgba(201,162,39,.25),0 8px 20px rgba(0,0,0,.4)}
+.cap b{display:block;font-size:27px;font-weight:900;line-height:1.35}
+.cap span{display:block;font-size:17px;font-weight:700;color:#7FD8CC;margin-top:2px}
+/* الجوال */
+.phone{position:absolute;left:120px;top:196px;width:300px;height:631px;border-radius:46px;background:#0b0b0e;padding:8px;
+  box-shadow:0 0 0 2px #3a3a44,0 30px 60px rgba(0,0,0,.55),0 0 80px rgba(201,162,39,.25)}
+.screen{position:relative;width:284px;height:615px;border-radius:38px;overflow:hidden;background:#F6F8FA}
+.screen img{position:absolute;left:0;top:0;width:284px}
+.notch{position:absolute;top:10px;left:50%;margin-left:-45px;width:90px;height:24px;border-radius:14px;background:#000;z-index:3}
+.finger{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.9);
+  box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:4}
+.ripple{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #E9CF74;z-index:4}
+/* الشهادة */
+#certimg{position:absolute;left:55px;top:210px;width:430px;box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 90px rgba(233,207,116,.35)}
+#shine{position:absolute;left:55px;top:210px;width:430px;height:608px;overflow:hidden;pointer-events:none}
+#shine i{position:absolute;top:-20%;width:120px;height:140%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:rotate(18deg)}
+/* المزايا */
+.feat{position:absolute;left:28px;right:28px;height:104px;border-radius:22px;padding:0 20px;display:flex;align-items:center;gap:16px;
+  background:linear-gradient(135deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1.5px solid rgba(233,207,116,.45);box-shadow:0 14px 30px rgba(0,0,0,.3)}
+.feat .ic{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:radial-gradient(circle at 35% 30%,#1d4479,#0B2545 70%);box-shadow:0 0 0 2.5px #C9A227}
+.feat b{display:block;font-size:24px;font-weight:900}
+.feat span{display:block;font-size:16px;font-weight:700;color:#AFBED3}
+/* الدعوة */
+.box{position:absolute;left:40px;right:40px;border-radius:20px;padding:16px 18px;text-align:center}
+.url{font-family:'Cairo',monospace;direction:ltr;font-size:19px;font-weight:800;color:#2a1f02;letter-spacing:.2px}
+.credit{position:absolute;left:20px;right:20px;bottom:26px;text-align:center;font-size:15px;font-weight:700;color:#D6DEEA;line-height:1.7;z-index:6}
+.credit b{font-size:17px;font-weight:900}
+.icon{position:absolute;left:170px;top:190px;width:200px;height:200px;border-radius:46px;overflow:hidden;box-shadow:0 0 0 3px #C9A227,0 20px 60px rgba(0,0,0,.5),0 0 100px rgba(233,207,116,.45)}
+.icon img{width:100%;height:100%}
+</style></head>
+<body><div id="stage">
+  <div id="bg" class="L"></div><div id="pat" class="L"></div><div id="glow" class="L"></div>
+  <svg id="stars" class="L" viewBox="0 0 540 960"></svg>
+  <svg id="moon" class="L" viewBox="0 0 120 120"><defs><radialGradient id="mg"><stop offset="0" stop-color="#F6E3A1" stop-opacity=".55"/><stop offset="1" stop-color="#F6E3A1" stop-opacity="0"/></radialGradient>
+    <mask id="mm"><rect width="120" height="120" fill="#fff"/><circle cx="70" cy="52" r="24" fill="#000"/></mask></defs>
+    <circle cx="60" cy="60" r="58" fill="url(#mg)"/><circle cx="60" cy="60" r="28" fill="#F6E3A1" mask="url(#mm)"/></svg>
+  <svg id="mosque" class="L" viewBox="0 60 600 250" preserveAspectRatio="xMidYMax meet"></svg>
+
+  <!-- ١ افتتاح -->
+  <div class="sc" id="s1">
+    <div class="t h2" id="s1a" style="top:250px;font-size:30px;color:#E6ECF5">حين يُرفع أذان الفجر…</div>
+    <div class="t h1" id="s1b" style="top:330px">كم طفلاً من حيّنا<br><span class="gold">يكون في المسجد؟</span></div>
+  </div>
+  <!-- ٢ الفكرة -->
+  <div class="sc" id="s2">
+    <div class="t" id="s2a" style="top:110px"><div class="h2" style="color:#7FD8CC;font-size:22px">الفكرة بسيطة</div><div class="h1 ruqaa gold" style="font-size:62px;line-height:1.5">الأربعينية</div></div>
+    <svg id="ring" class="L" style="left:120px;top:300px;width:300px;height:300px" viewBox="0 0 300 300">
+      <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6E3A1"/><stop offset=".5" stop-color="#C9A227"/><stop offset="1" stop-color="#8E6B0C"/></linearGradient></defs>
+      <circle cx="150" cy="150" r="128" fill="rgba(11,37,69,.6)" stroke="rgba(255,255,255,.12)" stroke-width="16"/>
+      <circle id="rp" cx="150" cy="150" r="128" fill="none" stroke="url(#rg)" stroke-width="16" stroke-linecap="round" transform="rotate(-90 150 150)" stroke-dasharray="804.2" stroke-dashoffset="804.2"/>
+      <text id="rn" x="150" y="172" text-anchor="middle" font-family="Cairo" font-weight="900" font-size="96" fill="url(#rg)">١</text>
+      <text x="150" y="215" text-anchor="middle" font-family="Cairo" font-weight="700" font-size="22" fill="#C9D4E6">يوم فجر</text>
+    </svg>
+    <div class="t" id="s2b" style="top:640px"><div class="h1" style="font-size:30px">٤٠ يوماً على صلاة الفجر في المسجد</div><div class="h2" style="color:#E9CF74">تصنع عادةً تدوم العمر</div></div>
+  </div>
+  <!-- ٣ التطبيق -->
+  <div class="sc" id="s3">
+    <div class="icon" id="s3i"><img src="shots/icon-512.png"></div>
+    <div class="t" id="s3a" style="top:420px"><div class="ruqaa gold" style="font-size:78px;line-height:1.5">رجال الفجر</div></div>
+    <div class="t" id="s3b" style="top:560px"><div class="h1" style="font-size:28px">تطبيق مجاني لإمام المسجد</div><div class="h2">يشجّع أطفال الحي على صلاة الفجر</div></div>
+  </div>
+  <!-- ٤ الحضور -->
+  <div class="sc" id="s4">
+    <div class="cap" id="s4c"><div class="num">١</div><div><b>بعد الفجر.. يعلّم الشيخ الحاضرين</b><span>أقل من دقيقة كل يوم</span></div></div>
+    <div class="phone" id="s4p"><div class="screen"><div class="notch"></div>
+      <img id="a0" src="shots/att0.jpg"><img id="a1" src="shots/att1.jpg"><img id="a2" src="shots/att2.jpg"><img id="a3" src="shots/att3.jpg"><img id="a4" src="shots/celebrate.jpg">
+      <div class="ripple" id="rip"></div><div class="finger" id="fin"></div></div></div>
+  </div>
+  <!-- ٥ صفحة الولد -->
+  <div class="sc" id="s5">
+    <div class="cap" id="s5c"><div class="num">٢</div><div><b>والتطبيق يحسب كل شيء</b><span>السلسلة 🔥 · مجموع الأيام · الأوسمة</span></div></div>
+    <div class="phone" id="s5p"><div class="screen"><div class="notch"></div><img id="kid" src="shots/kid.jpg"></div></div>
+  </div>
+  <!-- ٦ الشهادة -->
+  <div class="sc" id="s6">
+    <div class="cap" id="s6c"><div class="num">٣</div><div><b>عند الأربعين.. شهادة تكريم فاخرة</b><span>طباعة PDF أو مشاركة واتساب بضغطة</span></div></div>
+    <img id="certimg" src="shots/cert.jpg"><div id="shine"><i id="shi"></i></div>
+  </div>
+  <!-- ٧ المزايا -->
+  <div class="sc" id="s7">
+    <div class="t" id="s7t" style="top:96px"><div class="h2" style="color:#7FD8CC;font-size:22px">لماذا رجال الفجر؟</div><div class="h1" style="font-size:34px">صُمّم ليناسب كل مسجد</div></div>
+    <div class="feat" id="f0" style="top:262px"><div class="ic">🎁</div><div><b>مجاني بالكامل</b><span>بلا اشتراك ولا إعلانات</span></div></div>
+    <div class="feat" id="f1" style="top:384px"><div class="ic">📶</div><div><b>يعمل بدون إنترنت</b><span>بعد أول فتح للتطبيق</span></div></div>
+    <div class="feat" id="f2" style="top:506px"><div class="ic">🔒</div><div><b>بيانات الأطفال محفوظة</b><span>على جوال الشيخ فقط، بلا حسابات</span></div></div>
+    <div class="feat" id="f3" style="top:628px"><div class="ic">🕌</div><div><b>لكل مساجد المسلمين</b><span>اكتب اسم مسجدك من الإعدادات</span></div></div>
+  </div>
+  <!-- ٨ الدعوة -->
+  <div class="sc" id="s8">
+    <div class="t" id="s8a" style="top:120px"><div class="h1" style="font-size:34px">اجعل مسجدك من مساجد</div><div class="ruqaa gold" style="font-size:76px;line-height:1.45">رجال الفجر</div></div>
+    <div class="box" id="s8b" style="top:350px;background:linear-gradient(135deg,#9C7A12,#E9CF74 35%,#C9A227 60%,#F3DD8A);box-shadow:0 14px 34px rgba(0,0,0,.4)">
+      <div style="font-size:18px;font-weight:900;color:#2a1f02">افتح الرابط وثبّته على جوالك</div>
+      <div class="url">yazooo647-code.github.io/rijal-alfajr</div></div>
+    <div class="box" id="s8w" style="top:470px;background:rgba(20,184,166,.16);border:1.5px solid rgba(127,216,204,.6)">
+      <div style="font-size:17px;font-weight:800;color:#7FD8CC">للتواصل والاستفسار عبر واتساب</div>
+      <div class="url" style="color:#fff;font-size:24px" id="wa"></div></div>
+    <div class="t" id="s8c" style="top:590px"><div class="h2" style="font-size:21px;color:#E6ECF5">شارك الرابط مع إمام مسجد حيّك 🤍</div></div>
+  </div>
+  <div class="credit" id="credit">من تطوير شركة <b class="gold">MZ GOLDEN</b><br>صدقة جارية على أرواح المسلمين في العالم</div>
+  <div id="fade" class="L"></div>
+</div>
+<script src="lib.js"></script>
+<script>
+const WA = new URLSearchParams(location.search).get('wa') || '';
+document.getElementById('wa').textContent = WA;
+document.getElementById('mosque').innerHTML = mosqueShape('vm', '#040e1e');
+// نجوم ثابتة المواقع مع وميض
+const R = rng(21); const st = [];
+for (let i = 0; i < 90; i++) st.push({ x: R() * 540, y: R() * 640, r: R() * 1.5 + .5, p: R() * 6.28, s: R() * 2 + 1 });
+document.getElementById('stars').innerHTML = st.map((s, i) => `<circle id="st${i}" cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${s.r.toFixed(2)}" fill="#fff"/>`).join('');
+
+const $ = id => document.getElementById(id);
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const p = (t, a, b) => cl((t - a) / (b - a));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eb = x => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function show(el, t, a, d = .7, dy = 30){ const k = eo(p(t, a, a + d)); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; }
+
+const SC = [
+  ['s1', 5.5], ['s2', 6.5], ['s3', 5], ['s4', 9.5], ['s5', 8], ['s6', 10], ['s7', 7.5], ['s8', 8]
+];
+const SCALE = 284 / 390;
+
+function frame(i, t){
+  const [id, dur] = SC[i];
+  document.querySelectorAll('.sc').forEach(s => s.style.display = 'none');
+  $(id).style.display = 'block';
+  // انتقال ناعم من وإلى الظلام
+  const f = Math.max(1 - p(t, 0, .45), p(t, dur - .45, dur));
+  $('fade').style.opacity = (i === 0 ? Math.max(1 - p(t, 0, 1.2), p(t, dur - .45, dur)) : f).toFixed(3);
+  // الخلفية المشتركة
+  st.forEach((s, k) => { const el = $('st' + k); el.setAttribute('opacity', (.35 + .55 * (.5 + .5 * Math.sin(s.p + (i * 10 + t) * s.s))).toFixed(2)); });
+  const moon = $('moon'), mosque = $('mosque'), glow = $('glow'), credit = $('credit');
+  moon.style.left = '360px'; moon.style.top = '120px'; moon.style.opacity = 1; moon.style.transform = 'none';
+  mosque.style.transform = 'none'; mosque.style.opacity = 1; glow.style.opacity = .8;
+  credit.style.opacity = 0;
+  if (id === 's1'){
+    const k = eo(p(t, .3, 2.6)); mosque.style.transform = `translateY(${(1 - k) * 230}px)`;
+    moon.style.opacity = p(t, .2, 1.6); moon.style.transform = `scale(${.7 + .3 * eo(p(t, .2, 1.8))})`;
+    glow.style.opacity = .3 + .6 * k;
+    show($('s1a'), t, 1.0); show($('s1b'), t, 2.6, .9);
+  }
+  if (id === 's2'){
+    mosque.style.opacity = .55; moon.style.left = '400px'; moon.style.top = '40px';
+    show($('s2a'), t, .3);
+    const k = eo(p(t, 1.0, 4.4)); const n = Math.max(1, Math.round(1 + 39 * k));
+    $('rn').textContent = ar(n); $('rp').setAttribute('stroke-dashoffset', (804.2 * (1 - n / 40)).toFixed(1));
+    const r = $('ring'); r.style.opacity = p(t, .6, 1.2); r.style.transform = `scale(${.85 + .15 * eo(p(t, .6, 1.4)) + (n === 40 ? .04 * Math.sin(p(t, 4.4, 5) * Math.PI) : 0)})`;
+    show($('s2b'), t, 4.5);
+  }
+  if (id === 's3'){
+    mosque.style.opacity = .5;
+    const k = eb(p(t, .3, 1.3)); const ic = $('s3i'); ic.style.opacity = p(t, .3, .7); ic.style.transform = `scale(${.4 + .6 * k})`;
+    show($('s3a'), t, 1.3); show($('s3b'), t, 2.1);
+  }
+  if (id === 's4' || id === 's5'){
+    mosque.style.opacity = .35; moon.style.opacity = 0;
+    const ph = $(id + 'p'); const k = eo(p(t, .2, 1.1)); ph.style.transform = `translateY(${(1 - k) * 500}px)`;
+    show($(id + 'c'), t, .3, .6, -20);
+  }
+  if (id === 's4'){
+    // تسلسل الشاشات: علامتان بالإصبع ثم الثالثة ثم الحفظ والاحتفال
+    const seq = [[0, 0], [1, 2.2], [2, 3.8], [3, 5.2], [4, 7.0]];
+    seq.forEach(([n, at], j) => { const next = seq[j + 1]; let o = t >= at ? 1 : 0; if (j > 0) o = p(t, at, at + .25); $('a' + n).style.opacity = o; });
+    const taps = [[91, 505, 2.2], [91, 611, 3.8], [195, 732, 7.0]];
+    const fin = $('fin'), rip = $('rip'); fin.style.opacity = 0; rip.style.opacity = 0;
+    for (const [x, y, at] of taps){
+      if (t > at - .7 && t < at + .45){
+        fin.style.left = (x * SCALE) + 'px'; fin.style.top = (y * SCALE) + 'px';
+        fin.style.opacity = p(t, at - .7, at - .45) * (1 - p(t, at + .2, at + .45));
+        fin.style.transform = `scale(${t < at ? 1 - .25 * p(t, at - .2, at) : .75 + .25 * p(t, at, at + .2)})`;
+        const r = p(t, at, at + .45); rip.style.left = fin.style.left; rip.style.top = fin.style.top;
+        rip.style.opacity = t >= at ? 1 - r : 0; rip.style.transform = `scale(${1 + 1.4 * r})`;
+      }
+    }
+  }
+  if (id === 's5'){
+    const H = 1454 * SCALE, view = 615; const k = p(t, 1.6, 7.0); const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    $('kid').style.transform = `translateY(${-(H - view) * e}px)`;
+  }
+  if (id === 's6'){
+    mosque.style.opacity = .3; moon.style.opacity = 0;
+    show($('s6c'), t, .3, .6, -20);
+    const k = eo(p(t, .5, 1.8)); const c = $('certimg');
+    c.style.opacity = p(t, .5, 1.1); const sc = (.82 + .18 * k) * (1 + .05 * p(t, 1.8, 9.6));
+    c.style.transform = `translateY(${(1 - k) * 80}px) scale(${sc.toFixed(4)})`; c.style.transformOrigin = '50% 50%';
+    $('shine').style.transform = c.style.transform;
+    $('shi').style.left = (-160 + 760 * p(t, 2.4, 3.8)) + 'px';
+  }
+  if (id === 's7'){
+    mosque.style.opacity = .3; moon.style.opacity = .7; moon.style.top = '10px'; moon.style.left = '10px';
+    show($('s7t'), t, .3);
+    for (let j = 0; j < 4; j++){ const el = $('f' + j); const k = eo(p(t, 1 + j * .55, 1.7 + j * .55)); el.style.opacity = k; el.style.transform = `translateX(${(1 - k) * 120}px)`; }
+  }
+  if (id === 's8'){
+    glow.style.opacity = 1; moon.style.top = '10px'; moon.style.left = '10px';
+    credit.style.bottom = 'auto'; credit.style.top = WA ? '672px' : '560px';
+    show($('s8a'), t, .3); show($('s8b'), t, 1.2);
+    const w = $('s8w'); if (WA) show(w, t, 2.0); else w.style.opacity = 0;
+    $('s8c').style.top = WA ? '600px' : '480px';
+    show($('s8c'), t, 2.8); credit.style.opacity = eo(p(t, 3.4, 4.2));
+  }
+}
+window.SC = SC; window.frame = frame;
+</script></body></html>

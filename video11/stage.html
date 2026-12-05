@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../video/fonts/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:540px;height:960px;overflow:hidden;background:#000;font-family:Cairo,sans-serif}
+.sc{position:absolute;inset:0;display:none;overflow:hidden}
+.shot{position:absolute;left:0;top:0;width:540px;height:960px;object-fit:cover}
+.cap{position:absolute;left:18px;right:18px;top:18px;padding:12px 16px;border-radius:20px;background:rgba(11,18,40,.92);color:#fff;font-size:20px;font-weight:800;line-height:1.5;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1.5px solid rgba(243,210,122,.6)}
+.cap b{color:#F3D27A}
+.ring{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:4px solid #fff;background:rgba(14,159,143,.35);box-shadow:0 0 0 3px rgba(14,159,143,.9),0 6px 18px rgba(0,0,0,.35)}
+.card{position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,#14315f,#0A1230 70%);color:#fff;text-align:center}
+.ruqaa{font-family:'Aref Ruqaa',serif}
+.st{display:flex;gap:12px;align-items:center;margin:0 46px 14px;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(243,210,122,.35);font-size:19px;font-weight:800;text-align:right}
+.st i{font-style:normal;flex:0 0 38px;height:38px;border-radius:50%;background:#F3D27A;color:#0A1230;display:flex;align-items:center;justify-content:center;font-size:19px}
+</style></head><body><div id="stage"></div>
+<script>
+const $ = s => document.querySelector(s);
+const p = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const K = 540 / 390;   // css التطبيق ← css الفيديو
+const SC = [
+  { card:'intro', dur:4.6 },
+  { card:'part', dur:3.2, n:'١', t:'نسخة احتياطية كل يومين', s:'مشان بيانات أولادك ما تروح أبداً' },
+  { shot:'s1', dur:5.0, caps:[[0,'كل يومين بيذكّرك التطبيق: <b>نسخة احتياطية</b>'],[2.2,'اضغط <b>«ابعت النسخة على واتساب»</b>']], tap:[[106, 637],3.8] },
+  { shot:'s0', dur:4.6, caps:[[0,'وبأي وقت من <b>الإعدادات</b>'],[1.6,'اضغط <b>«نسخة احتياطية على واتساب»</b>']], tap:[[195, 355],3.2] },
+  { card:'wa', dur:4.2 },
+  { card:'part', dur:3.2, n:'٢', t:'إضافة مشرف مساعد', s:'جوال تاني فيه نفس الأولاد ونفس الوسامات' },
+  { shot:'a0', dur:4.6, caps:[[0,'المساعد بينزّل التطبيق، ومن <b>الإعدادات</b>'],[1.6,'بيضغط <b>«استيراد نسخة احتياطية»</b> وبيختار الملف']], tap:[[195, 355],3.2] },
+  { shot:'a1', dur:3.6, caps:[[0,'بيضغط <b>«استيراد»</b>']], tap:[[106, 647],2.2] },
+  { shot:'a2', dur:4.2, caps:[[0,'✅ صار عند المساعد <b>نفس الأولاد والأرقام</b>.. والوسامات بتنمسح عنده']] },
+  { card:'part', dur:3.2, n:'٣', t:'يوم غاب الشيخ', s:'المساعد بيكمّل التفقّد عادي' },
+  { shot:'b0', dur:5.0, caps:[[0,'المساعد بيسجّل الحضور.. وبيضغط <b>«احفظ الحضور»</b>'],[3.4,'وبعدين بيبعت <b>نسخة احتياطية</b> للشيخ']], tap:[[195, 587],2.4] },
+  { card:'part', dur:3.2, n:'٤', t:'لما يرجع الشيخ: الدمج', s:'بيضيف أيام المساعد بدون ما يمسح شي' },
+  { shot:'m0', dur:4.4, caps:[[0,'من <b>الإعدادات</b> اضغط <b>«دمج من مشرف تاني»</b>']], tap:[[195, 355],2.8] },
+  { shot:'m1', dur:3.8, caps:[[0,'اضغط <b>«اختر ملف المشرف»</b> واختار الملف يلي بعته']], tap:[[195, 468],2.6] },
+  { shot:'m2', dur:5.0, caps:[[0,'بيورجيك شو رح ينضاف: <b>أولاد جداد وحضور</b>'],[2.4,'اضغط <b>«ادمج»</b>.. وما بينحذف أي شي عندك']], tap:[[106, 647],3.8] },
+  { shot:'m3', dur:5.0, caps:[[0,'✅ تم الدمج!'],[1.6,'ابعت النسخة الجديدة للمساعد، وهو بيعمل <b>«استيراد»</b>']], tap:[[106, 637],3.6] },
+  { card:'outro', dur:5.6 }
+];
+let html = '';
+SC.forEach((s, i) => {
+  if (s.shot) html += `<div class="sc" id="sc${i}"><img class="shot" src="shots/${s.shot}.jpg"><div class="cap"></div>${s.tap ? '<div class="ring"></div>' : ''}</div>`;
+  else if (s.card === 'intro') html += `<div class="sc" id="sc${i}"><div class="card">
+      <img src="shots/icon-512.png" class="ic" style="width:120px;height:120px;border-radius:28px;margin-top:120px;box-shadow:0 14px 40px rgba(0,0,0,.4)">
+      <div class="ruqaa" style="font-size:64px;color:#F3D27A;line-height:1.4;margin-top:16px">رجال الفجر</div>
+      <div class="t1" style="font-size:27px;font-weight:900;line-height:1.5;margin:6px 30px 0">المشرف المساعد<br>والنسخة الاحتياطية والدمج</div>
+      <div class="t2" style="font-size:19px;font-weight:700;color:#CFD8E8;margin-top:10px">إذا غاب الشيخ.. التفقّد ما بيوقف 🤍</div></div></div>`;
+  else if (s.card === 'part') html += `<div class="sc" id="sc${i}"><div class="card" style="background:radial-gradient(circle at 50% 40%,#0E5E5A,#0A2E35 75%)">
+      <div style="margin-top:300px;width:84px;height:84px;border-radius:50%;background:#F3D27A;color:#0A1230;font-size:46px;font-weight:900;display:inline-flex;align-items:center;justify-content:center">${s.n}</div>
+      <div style="font-size:34px;font-weight:900;margin-top:18px">${s.t}</div>
+      <div style="font-size:19px;font-weight:700;color:#CFEDE8;margin-top:8px">${s.s}</div></div></div>`;
+  else if (s.card === 'wa') html += `<div class="sc" id="sc${i}"><div class="card">
+      <div style="margin-top:200px;font-size:64px">💬</div>
+      <div style="font-size:30px;font-weight:900;margin-top:10px;line-height:1.5">ابعت الملف على واتساب<br><span style="color:#F3D27A">لمجموعة المشرفين</span></div>
+      <div style="font-size:19px;font-weight:700;color:#CFD8E8;margin:14px 40px 0;line-height:1.7">أو لحالك على رقمك.. المهم يضل آخر نسخة محفوظة</div>
+      <div class="nt" style="margin:50px 40px 0;padding:14px 16px;border-radius:18px;background:rgba(243,210,122,.12);border:1px solid rgba(243,210,122,.5);font-size:17px;font-weight:700;line-height:1.7;color:#FFE9B0">🔒 الملف بيضل عندكم، وما بيمر على أي خادم</div></div></div>`;
+  else if (s.card === 'install') html += `<div class="sc" id="sc${i}"><div class="card">
+      <div style="margin-top:150px;font-size:22px;font-weight:800;color:#CFD8E8">بعد ما ينزل الملف</div>
+      <div style="font-size:34px;font-weight:900;margin-top:6px">ثبّت التطبيق وافتحه</div>
+      <img src="shots/icon-512.png" class="ic" style="width:150px;height:150px;border-radius:34px;margin-top:40px;box-shadow:0 14px 40px rgba(0,0,0,.4)">
+      <div style="font-size:20px;font-weight:800;margin-top:12px">رجال الفجر</div>
+      <div class="nt" style="margin:60px 40px 0;padding:14px 16px;border-radius:18px;background:rgba(243,210,122,.12);border:1px solid rgba(243,210,122,.5);font-size:17px;font-weight:700;line-height:1.7;color:#FFE9B0">💡 إذا طلب الجوال إذن «التثبيت من مصادر غير معروفة»، اسمحله.. التطبيق آمن ومن عنّا</div></div></div>`;
+  else html += `<div class="sc" id="sc${i}"><div class="card">
+      <div style="margin-top:110px;font-size:40px">✅</div>
+      <div style="font-size:30px;font-weight:900;margin-top:6px">صار عندكم أكتر من مشرف!</div>
+      <div style="font-size:19px;font-weight:700;color:#CFD8E8;margin-top:6px">وبيانات أولادكم بأمان</div>
+      <div style="margin-top:40px">
+        <div class="st"><i>📦</i><span>كل يومين: نسخة احتياطية لمجموعة المشرفين</span></div>
+        <div class="st"><i>🤝</i><span>بعد الدمج: المساعد يعمل «استيراد» مش «دمج»، مشان تتوحد الأرقام</span></div>
+        <div class="st"><i>💬</i><span>أي سؤال؟ واتساب <b dir="ltr" style="color:#F3D27A">0933 029 074</b></span></div></div>
+      <div style="position:absolute;bottom:40px;left:0;right:0;font-size:14px;font-weight:800;color:#CFD8E8">✦ صدقة جارية من تطوير شركة <b style="color:#F3D27A">MZ GOLDEN</b> ✦</div></div></div>`;
+});
+$('#stage').innerHTML = html;
+function frame(i, t){
+  document.querySelectorAll('.sc').forEach((e, j) => e.style.display = j === i ? 'block' : 'none');
+  const s = SC[i], root = $('#sc' + i), D = s.nd || s.dur, T = t * s.dur / D;
+  const fin = p(T, 0, .35), fout = 1 - p(t, D - .25, D);
+  root.style.opacity = Math.min(fin, fout);
+  if (s.shot){
+    const img = root.querySelector('.shot'); img.style.transform = `scale(${1 + .015 * p(T, 0, s.dur)})`;
+    const cap = root.querySelector('.cap'); let c = s.caps[0], ci = 0; s.caps.forEach((x, j) => { if (T >= x[0]) { c = x; ci = j; } });
+    cap.innerHTML = c[1]; const kc = eo(p(T, c[0] + .1, c[0] + .5)); cap.style.opacity = kc; cap.style.transform = `translateY(${(1 - kc) * -14}px)`;
+    if (s.tap){
+      const r = root.querySelector('.ring'), [[x, y], at] = s.tap;
+      r.style.left = x * K + 'px'; r.style.top = y * K + 'px';
+      const a = p(T, at - .9, at - .3), press = p(T, at - .3, at), rel = p(T, at, at + .6);
+      r.style.opacity = rel >= 1 ? 0 : a * (1 - rel);
+      r.style.transform = `scale(${(1.25 - .25 * eo(a)) * (1 - .18 * press + .18 * press * 0) * (1 + .6 * rel)})`;
+      r.style.background = `rgba(14,159,143,${.35 + .35 * press * (1 - rel)})`;
+    }
+  } else {
+    root.querySelectorAll('.card > *').forEach((e, j) => { const k = eo(p(T, .15 + j * .18, .65 + j * .18)); e.style.opacity = k; e.style.transform = `translateY(${(1 - k) * 18}px)`; });
+  }
+}
+const qd = new URLSearchParams(location.search).get('d'); if (qd) qd.split(',').forEach((v, i) => { if (SC[i] && +v) SC[i].nd = +v; });
+window.SC = SC; window.frame = frame;
+</script></body></html>

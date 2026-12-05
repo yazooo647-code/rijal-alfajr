@@ -1,0 +1,45 @@
+import asyncio, json
+from playwright.async_api import async_playwright
+A=open('/tmp/imptest/regreq.json').read()
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        c=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,accept_downloads=True)
+        await c.route('**/announce.json*', lambda r: r.fulfill(status=200, body=A, content_type='application/json'))
+        hits=[]
+        await c.route('**/gc.zgo.at/**', lambda r: r.fulfill(status=204, body=''))
+        pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+        await pg.goto('http://localhost:8765/app.html'); await pg.wait_for_timeout(800)
+        await pg.evaluate("closeModal(); clearDemo(); S.imam='x'; S.imamAsked=true; for(let i=1;i<=12;i++) S.kids.push({id:'k'+i,name:'ولد '+i,phone:'',joined:todayKey(),no:i,group:''}); save(); render()")
+        # 1) رقم محذوف بيرجع
+        await pg.evaluate("deleteKid('k10'); save()")
+        print('nextNo after deleting #10:', await pg.evaluate("nextNo()"))
+        await pg.evaluate("S.kids.push({id:'n1',name:'جديد',phone:'',joined:todayKey(),no:nextNo(),group:''}); save()")
+        print('then next:', await pg.evaluate("nextNo()"))
+        # 2) رسالة إلزامية
+        await pg.evaluate("localStorage.removeItem('rijalAlFajr.ann'); checkAnnounce()"); await pg.wait_for_timeout(1500)
+        await pg.screenshot(path='/home/claude/regreq-1.png')
+        await pg.evaluate("closeModal()"); still=await pg.evaluate("document.querySelector('#modal-root').classList.contains('open')")
+        print('locked after closeModal:', still, 'cancel btn present:', await pg.evaluate("!!document.querySelector('#modal-root [data-act=modal-close]')"))
+        await pg.click('#ann-reg'); await pg.wait_for_timeout(400)
+        print('form locked:', await pg.evaluate("UI.locked"), 'cancel in form:', await pg.evaluate("!!document.querySelector('#modal-root [data-act=modal-close]')"))
+        await pg.fill('#rg-m','مسجد التجربة'); await pg.fill('#rg-c','دمشق'); await pg.click('#rg-ok'); await pg.wait_for_timeout(400)
+        print('after register open:', await pg.evaluate("document.querySelector('#modal-root').classList.contains('open')"), 'registered:', await pg.evaluate("!!S.registered"), 'mid', await pg.evaluate("S.mid"))
+        await pg.evaluate("checkAnnounce()"); await pg.wait_for_timeout(1200)
+        print('shows again:', await pg.evaluate("!!document.querySelector('#ann-reg')"))
+        print('queued paths:', [x['p'] for x in await pg.evaluate("lsGet(TQ_KEY,[])")][-4:])
+        # 3) وسامات: من رقم لرقم
+        await pg.evaluate("closeModal(); UI.tab='kids'; render(); badgesForm()"); await pg.wait_for_timeout(300)
+        await pg.click('.bd-m[data-m=range]'); await pg.fill('#bd-from','5'); await pg.fill('#bd-to','9'); await pg.wait_for_timeout(200)
+        print('range count:', await pg.evaluate("document.querySelector('#bd-count').textContent"))
+        await pg.screenshot(path='/home/claude/bd-range.png')
+        await pg.evaluate("window.offerFile=(b,n)=>{window._f=n}"); await pg.click('#bd-print'); await pg.wait_for_timeout(6000)
+        print('file:', await pg.evaluate("window._f"), 'printed flags:', await pg.evaluate("S.kids.filter(k=>k.bp).map(k=>k.no)"))
+        await pg.evaluate("closeModal(); badgesForm()"); await pg.wait_for_timeout(300)
+        print('modes:', await pg.evaluate("Array.from(document.querySelectorAll('.bd-m')).map(b=>b.textContent+(b.classList.contains('on')?'*':''))"))
+        await pg.click('.bd-m[data-m=pick]'); await pg.fill('#bd-q','11'); await pg.wait_for_timeout(200)
+        await pg.click('#bd-list input'); await pg.wait_for_timeout(200)
+        await pg.screenshot(path='/home/claude/bd-pick.png')
+        print('pick count:', await pg.evaluate("document.querySelector('#bd-count b').textContent"))
+        print('errors', errs); await b.close()
+asyncio.run(main())

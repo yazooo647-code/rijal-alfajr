@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../video/fonts/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:540px;height:960px;overflow:hidden;background:#FBF6EC;font-family:Cairo,sans-serif;color:#14213D}
+#stage{position:relative;width:540px;height:960px;overflow:hidden}
+.sc{position:absolute;inset:0;display:none;overflow:hidden}
+.abs{position:absolute}
+.ruqaa{font-family:'Aref Ruqaa',serif}
+.amiri{font-family:Amiri,serif}
+/* فصل */
+.cbg{position:absolute;inset:0;background:#FBF6EC}
+.blob{position:absolute;border-radius:50%;filter:blur(2px)}
+.top{position:absolute;top:26px;left:30px;right:30px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-family:'Aref Ruqaa',serif;font-size:26px;color:#0E5E5A;font-weight:700}
+.pill{padding:5px 14px;border-radius:30px;background:#0E5E5A;color:#fff;font-size:14px;font-weight:800}
+.ttl{position:absolute;top:86px;right:34px;left:34px}
+.ttl h2{font-size:36px;font-weight:900;line-height:1.25;color:#14213D}
+.ttl h2 span{background:linear-gradient(transparent 62%,rgba(201,162,39,.45) 62%);padding:0 2px}
+.ttl p{font-size:17px;font-weight:700;color:#4A5568;line-height:1.65;margin-top:8px}
+.card{position:absolute;left:50px;width:440px;top:262px;height:500px;border-radius:30px;overflow:hidden;background:#fff;box-shadow:0 24px 60px rgba(14,94,90,.22),0 0 0 2px #fff}
+.card .lay{position:absolute;left:0;top:0;width:390px;transform-origin:0 0}
+.card .lay img{position:absolute;left:0;top:0;width:390px;opacity:0}
+.ring{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:4px solid #0E9F8F;opacity:0}
+.chip{position:absolute;right:40px;top:730px;padding:11px 18px;border-radius:18px;background:#14213D;color:#fff;font-size:17px;font-weight:800;box-shadow:0 14px 30px rgba(20,33,61,.3);white-space:nowrap;opacity:0}
+.chip b{color:#F3D27A}
+.road{position:absolute;left:0;right:0;top:812px;height:140px}
+</style></head><body><div id="stage"></div>
+<script>
+const $ = s => document.querySelector(s);
+const p = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const eo = x => 1 - Math.pow(1 - x, 3);
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const M = { k_imp:[308,252], i_add:[106,883], g_move:[103,736], g_pick:[195,412], a_all:[145,104], a_q:[195,215], n_send:[195,320], c_all:[195,260], a_scan:[232,80], st_mode:[281,430], b_btn:[77,227], b_print:[106,787] };
+// shots: [اسم, بداية, مركز التركيز y, تكبير]
+const SC = [
+  { id:'open', dur:7.2 },
+  { id:'idea', dur:9.0 },
+  { ch:1, dur:6.2, title:'جهّز <span>مسجدك</span> بدقيقة', sub:'اسم المسجد والإمام وتاريخ الحملة.. واختر الأربعين: مجموع أو متتالية', shots:[['st1',0,430,1]], taps:[[M.st_mode,2.0]], chip:['⚙️ ٤٠ <b>مجموع</b> أو <b>متتالية</b>',2.6] },
+  { ch:2, dur:6.0, title:'أضف <span>الأسماء</span> بثوانٍ', sub:'اكتبها بيدك، أو ارفع ملف Excel كما هو', shots:[['k0',0,250,1],['i0',1.6,640,1]], taps:[[M.k_imp,1.1]], chip:['📥 استيراد من <b>Excel</b>',2.4] },
+  { ch:3, dur:6.0, title:'وزّعهم على <span>مجموعات</span>', sub:'الأشبال، الفتيان.. وانقل عدة أولاد دفعة واحدة', shots:[['g0',0,420,1],['g1',2.2,420,1]], taps:[[M.g_move,1.7],[M.g_pick,3.4]], chip:['🗂️ <b>تحديد متعدد</b> ونقل بضغطة',0.9] },
+  { ch:4, dur:6.2, title:'اطبع <span>وسامات QR</span>', sub:'وسام باسم كل ولد ورقمه.. يعلّقه على صدره كل فجر', shots:[['qb0',0,230,1],['qb1',1.7,560,1]], taps:[[M.b_btn,1.3],[M.b_print,3.4]], chip:['🪪 ملف <b>PDF</b> جاهز للطباعة',2.4] },
+  { ch:5, dur:6.6, title:'تفقّد بـ<span>مسح الكاميرا</span>', sub:'وجّه الكاميرا على الوسامات.. ١٠٠ ولد بدقيقتين', shots:[['qa0',0,200,1],['s1',1.7,380,1],['s2',3.8,400,1]], taps:[[M.a_scan,1.3]], chip:['⚡ حضر <b>٣٧</b> خلال دقيقة',4.2] },
+  { ch:6, dur:6.4, title:'أو تفقّد <span>يدوي</span>', sub:'اكتب رقم الولد واضغط «تم».. أو «الكل حاضر»، ومعها تراجع', shots:[['a0',0,240,1],['a1',1.1,300,1],['a2',2.1,320,1],['a3',3.7,300,1]], taps:[[M.a_q,0.8],[M.a_all,3.3]], chip:['📅 اليوم <b>١٣ من ٤٠</b>',1.2] },
+  { ch:7, dur:6.0, title:'<span>بشارة</span> لأهل كل ولد', sub:'واتساب جاهز: صلّى ابنكم الفجر اليوم، ومجموع أيامه من الأربعين', shots:[['n0',0,330,1]], taps:[[M.n_send,1.6],[[195,420],2.6]], chip:['💬 أنت تضغط <b>إرسال</b> بنفسك',2.2] },
+  { ch:8, dur:6.4, title:'لوحة <span>الأبطال</span>', sub:'أوسمة على الطريق.. وكل ولد يعرف كم باقي له للشهادة', shots:[['b0',0,420,1],['kp',2.4,330,1]], taps:[[[195,740],2.0]], chip:['⏳ <b>باقي ٧ أيام</b> للشهادة',3.1] },
+  { ch:9, dur:6.4, title:'شهادة <span>الأربعين</span>', sub:'تصدر تلقائياً باسم الولد والمسجد والإمام', shots:[['c1',0,380,1],['c0',2.6,300,1]], taps:[[M.c_all,3.6]], chip:['🏆 <b>صفحة</b> لكل بطل',4.0] },
+  { ch:10, dur:6.0, title:'بياناتك <span>على جوالك</span>', sub:'بلا خادم ولا حسابات.. ويعمل بلا إنترنت', shots:[['p0',0,260,1]], taps:[], chip:['🔒 <b>مجاني</b> · بلا إعلانات',1.6] },
+  { id:'outro', dur:9.0 }
+];
+const PAL = ['#FBF6EC','#F3F8F6','#FBF6EC','#F6F3FB','#FBF6EC','#F3F8F6','#FCF4EE','#F3F8F6','#FBF6EC','#F3F8F6'];
+/* أطفال مسطّحة */
+function kid(x, y, s, c, ph, walk){
+  const sw = walk ? Math.sin(ph) * 14 : 0, b = walk ? Math.abs(Math.sin(ph)) * 2 : 0;
+  return `<g transform="translate(${x} ${y - b}) scale(${s})">
+    <rect x="-5" y="-26" width="4" height="26" rx="2" fill="#2b3550" transform="rotate(${sw} -3 -26)"/>
+    <rect x="1" y="-26" width="4" height="26" rx="2" fill="#2b3550" transform="rotate(${-sw} 3 -26)"/>
+    <path d="M-12 -24 Q-13 -58 0 -60 Q13 -58 12 -24 Z" fill="${c}"/>
+    <circle cx="0" cy="-70" r="10" fill="#E8C3A0"/><path d="M-10 -73 Q0 -84 10 -73 Z" fill="#fff"/>
+  </g>`;
+}
+function mosque(x, y, s, fill){
+  return `<g transform="translate(${x} ${y}) scale(${s})" fill="${fill}">
+    <rect x="-70" y="-60" width="140" height="60"/><path d="M-46 -60 Q-46 -118 0 -128 Q46 -118 46 -60 Z"/>
+    <rect x="-2" y="-146" width="4" height="20"/><circle cx="0" cy="-150" r="5"/>
+    <rect x="-98" y="-150" width="16" height="150"/><path d="M-102 -150 L-90 -176 L-78 -150Z"/>
+    <rect x="82" y="-150" width="16" height="150"/><path d="M78 -150 L90 -176 L102 -150Z"/></g>`;
+}
+let html = '';
+SC.forEach((s, i) => {
+  if (s.id === 'open'){
+    html += `<div class="sc" id="sc${i}"><svg id="o_svg" class="abs" style="inset:0" viewBox="0 0 540 960"></svg>
+      <div id="o_h" class="abs" style="top:120px;left:34px;right:34px;text-align:center;color:#fff">
+        <div style="font-size:17px;font-weight:800;color:#FFD98A">قال رسول الله ﷺ</div>
+        <div class="amiri" style="font-size:33px;font-weight:700;line-height:1.65;margin-top:8px">«بشِّرِ المشّائينَ في الظُّلَمِ<br>إلى المساجدِ بالنورِ التامِّ<br>يومَ القيامة»</div>
+        <div style="font-size:14px;font-weight:700;color:#D9E2F2;margin-top:6px">رواه أبو داود والترمذي</div></div>
+      <div id="o_t" class="abs" style="top:150px;left:0;right:0;text-align:center">
+        <div class="ruqaa" style="font-size:96px;color:#fff;line-height:1.3;text-shadow:0 6px 30px rgba(0,0,0,.25)">رجال الفجر</div>
+        <div style="font-size:21px;font-weight:800;color:#fff">التطبيق المجاني لإمام المسجد</div></div></div>`;
+  } else if (s.id === 'idea'){
+    html += `<div class="sc" id="sc${i}"><div class="cbg" style="background:#0E5E5A"></div><svg id="d_svg" class="abs" style="inset:0" viewBox="0 0 540 960"></svg>
+      <div id="d_t" class="abs" style="top:46px;left:30px;right:30px;text-align:center;color:#fff">
+        <div style="font-size:17px;font-weight:800;color:#A8E6DC">الفكرة ببساطة</div>
+        <div class="ruqaa" style="font-size:62px;color:#F3D27A;line-height:1.35">رحلة الأربعين</div>
+        <div style="font-size:18px;font-weight:700;line-height:1.6">كل ولد يمشي إلى الفجر ٤٠ يوماً..<br>وكل يوم خطوة أقرب للتكريم</div></div>
+      <div id="d_n" class="abs" style="top:236px;left:0;right:0;text-align:center;font-size:24px;font-weight:900;color:#fff"></div></div>`;
+  } else if (s.id === 'outro'){
+    html += `<div class="sc" id="sc${i}"><svg id="z_svg" class="abs" style="inset:0" viewBox="0 0 540 960"></svg>
+      <div id="z_a" class="abs" style="top:70px;left:0;right:0;text-align:center">
+        <div class="ruqaa" style="font-size:88px;color:#0E5E5A;line-height:1.3">رجال الفجر</div>
+        <div style="font-size:20px;font-weight:800;color:#14213D">انضمّوا مع مسجدكم.. مجاناً وصدقة جارية</div></div>
+      <div id="z_u" class="abs" style="top:300px;left:40px;right:40px;padding:18px;border-radius:24px;background:#0E5E5A;color:#fff;text-align:center;box-shadow:0 18px 40px rgba(14,94,90,.3)">
+        <div style="font-size:15px;font-weight:700;color:#CFEDE8">📲 التحميل وطريقة التثبيت</div><div dir="ltr" style="font-size:23px;font-weight:900;color:#FFE08A">rijal-alfajr.github.io/download</div></div>
+      <div id="z_w" class="abs" style="top:420px;left:40px;right:40px;padding:16px;border-radius:24px;background:#fff;text-align:center;box-shadow:0 14px 34px rgba(20,33,61,.14);border:2px solid #E9DFC8">
+        <div style="font-size:15px;font-weight:700;color:#4A5568">💬 راسلونا ونساعدكم بالبداية ونجهّز الوسامات</div><div dir="ltr" style="font-size:23px;font-weight:900;color:#14213D">+963 933 029 074</div></div>
+      <div id="z_v" class="abs" style="top:556px;left:30px;right:30px;text-align:center">
+        <div class="amiri" style="font-size:25px;font-weight:700;color:#14213D">﴿وَقُرْآنَ الْفَجْرِ إِنَّ قُرْآنَ الْفَجْرِ كَانَ مَشْهُودًا﴾</div>
+        <div style="font-size:13px;color:#6B7280;font-weight:700">[الإسراء: ٧٨]</div></div>
+      <div id="z_c" class="abs" style="bottom:30px;left:0;right:0;text-align:center;font-size:15px;font-weight:800;color:#fff">✦ صدقة جارية من تطوير شركة <b style="color:#FFE08A">MZ GOLDEN</b> ✦</div></div>`;
+  } else {
+    const imgs = s.shots.map(([n]) => `<img data-s="${n}" src="shots/${n}.jpg">`).join('');
+    const rings = s.taps.map((_, j) => `<div class="ring" data-t="${j}"></div>`).join('');
+    html += `<div class="sc" id="sc${i}"><div class="cbg" style="background:${PAL[s.ch - 1]}"></div>
+      <div class="blob" style="width:420px;height:420px;left:-170px;top:180px;background:rgba(14,159,143,.10)"></div>
+      <div class="blob" style="width:300px;height:300px;right:-120px;top:520px;background:rgba(201,162,39,.14)"></div>
+      <div class="top"><div class="pill">${ar(s.ch)} من ١٠</div><div class="logo">رجال الفجر</div></div>
+      <div class="ttl"><h2>${s.title}</h2><p>${s.sub}</p></div>
+      <div class="card"><div class="lay">${imgs}${rings}</div></div>
+      <div class="chip">${s.chip[0]}</div>
+      <svg class="road abs" viewBox="0 0 540 140"></svg></div>`;
+  }
+});
+$('#stage').innerHTML = html;
+const dur = s => s.nd || s.dur;
+const STN = Array.from({ length: 10 }, (_, j) => { const x = 470 - j * 44; return [x, 70 + Math.sin(j * .9) * 22]; });
+function roadSVG(ch, k){
+  let path = `M500 ${70} ` + STN.map(([x, y]) => `L${x} ${y}`).join(' ') + ' L40 70';
+  let s = `<path d="${path}" fill="none" stroke="#E4D9BF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const done = STN.slice(0, ch); const pd = `M500 70 ` + done.map(([x, y]) => `L${x} ${y}`).join(' ');
+  s += `<path d="${pd}" fill="none" stroke="#0E9F8F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
+  STN.forEach(([x, y], j) => { const on = j < ch; s += `<circle cx="${x}" cy="${y}" r="${j === ch - 1 ? 10 : 7}" fill="${on ? '#0E9F8F' : '#fff'}" stroke="${on ? '#0E9F8F' : '#D8CBAA'}" stroke-width="3"/>`; });
+  s += mosque(28, 92, .26, '#0E5E5A');
+  const [kx0, ky0] = ch > 1 ? STN[ch - 2] : [500, 70], [kx1, ky1] = STN[ch - 1];
+  const q = eio(k), kx = kx0 + (kx1 - kx0) * q, ky = ky0 + (ky1 - ky0) * q;
+  s += kid(kx, ky - 10, .55, '#C9A227', k * 20, q < 1);
+  return s;
+}
+function frame(i, t){
+  document.querySelectorAll('.sc').forEach((e, j) => e.style.display = j === i ? 'block' : 'none');
+  const s = SC[i], D = dur(s), T = t * s.dur / D, root = $('#sc' + i);
+  const out = 1 - p(t, D - .3, D);
+  if (s.id === 'open'){
+    const dawn = eio(p(T, 2.8, 5.6));
+    const sky1 = mix('#0A1230', '#F6B26B', dawn), sky0 = mix('#060B22', '#7FB7D6', dawn);
+    const sunY = 760 - 260 * dawn;
+    let g = `<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky0}"/><stop offset="1" stop-color="${sky1}"/></linearGradient></defs>
+      <rect width="540" height="960" fill="url(#sk)"/>`;
+    for (let k = 0; k < 40; k++){ const sx = (k * 137) % 540, sy = (k * 71) % 520; g += `<circle cx="${sx}" cy="${sy}" r="${1 + k % 2}" fill="#fff" opacity="${(1 - dawn) * (.4 + .5 * ((k * 7) % 5) / 5)}"/>`; }
+    g += `<circle cx="270" cy="${sunY}" r="${70 + 20 * dawn}" fill="#FFD98A" opacity="${.15 + .85 * dawn}"/>`;
+    g += mosque(270, 800, 1.35, mix('#0B1430', '#0E5E5A', dawn));
+    g += `<rect y="800" width="540" height="160" fill="${mix('#070D20', '#E9DFC8', dawn)}"/>`;
+    [0, 1, 2, 3].forEach(j => { const prog = eio(p(T, j * .15, 4.0 + j * .15)); const x = 600 + j * 50 + (330 - j * 40 - 600 - j * 50) * prog; g += kid(x, 880, 1.15 - j * .08, ['#0E9F8F', '#C9A227', '#3B5BA9', '#B5523B'][j], T * 9 + j, prog < 1); });
+    $('#o_svg').innerHTML = g;
+    const h = $('#o_h'), kh = eo(p(T, .3, 1.0)) * (1 - p(T, 3.9, 4.3)); h.style.opacity = kh; h.style.transform = `translateY(${(1 - eo(p(T, .3, 1))) * 20}px)`;
+    const tt = $('#o_t'), kt = back(p(T, 4.4, 5.2)); tt.style.opacity = p(T, 4.4, 4.8); tt.style.transform = `scale(${.8 + .2 * kt})`;
+    root.style.opacity = out; return;
+  }
+  if (s.id === 'idea'){
+    const filled = Math.floor(40 * eio(p(T, 1.6, 7.2)));
+    // درب متعرّج من البيت (أسفل) للمسجد (أعلى)
+    const pts = Array.from({ length: 40 }, (_, j) => { const r = Math.floor(j / 8), c = j % 8, cc = r % 2 ? c : 7 - c; return [88 + cc * 52, 860 - r * 110]; });
+    let g = `<circle cx="270" cy="1000" r="420" fill="#0A4D4A"/>`;
+    g += `<path d="M${pts.map(p2 => p2.join(' ')).join(' L')}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (filled > 1) g += `<path d="M${pts.slice(0, filled).map(p2 => p2.join(' ')).join(' L')}" fill="none" stroke="#F3D27A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`;
+    const MS = { 0:'🌅 أول فجر', 6:'🔥 ٧ أيام', 20:'⭐ ٢١ يوماً', 39:'🏆 الشهادة' };
+    pts.forEach(([x, y], j) => {
+      const on = j < filled, big = j in MS;
+      g += `<circle cx="${x}" cy="${y}" r="${big ? 17 : 12}" fill="${on ? '#F3D27A' : '#0E5E5A'}" stroke="${on ? '#fff' : 'rgba(255,255,255,.35)'}" stroke-width="2.5"/>`;
+      g += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Cairo" font-weight="900" font-size="${big ? 14 : 11}" fill="${on ? '#14213D' : 'rgba(255,255,255,.55)'}">${ar(j + 1)}</text>`;
+    });
+    Object.entries(MS).forEach(([j, lbl]) => { j = +j; if (filled > j){ const [x, y] = pts[j], q = eo(p(T, 1.6 + 5.6 * (j / 40), 1.6 + 5.6 * (j / 40) + .4)); const lx = Math.min(Math.max(x, 80), 460);
+      g += `<g opacity="${q}" transform="translate(${lx} ${y - 34 - 8 * (1 - q)})"><rect x="-62" y="-17" width="124" height="32" rx="16" fill="#14213D" stroke="#F3D27A" stroke-width="1.5"/><text x="0" y="5" text-anchor="middle" font-family="Cairo" font-weight="800" font-size="14" fill="#fff">${lbl}</text></g>`; } });
+    const kj = Math.max(0, Math.min(39, filled - 1)), [kx, ky] = pts[kj];
+    g += kid(kx, ky - 14, .62, '#C9A227', T * 18, filled < 40 && T > 1.6);
+    g += mosque(470, 300, .3, '#F3D27A');
+    $('#d_svg').innerHTML = g;
+    const dt = $('#d_t'), k = eo(p(T, .1, .8)); dt.style.opacity = k * out; dt.style.transform = `translateY(${(1 - k) * 20}px)`;
+    $('#d_n').innerHTML = filled ? `اليوم ${ar(filled)} من ٤٠` : ''; $('#d_n').style.opacity = out;
+    root.style.opacity = 1; return;
+  }
+  if (s.id === 'outro'){
+    let g = `<rect width="540" height="960" fill="#FBF6EC"/><circle cx="270" cy="1120" r="430" fill="#0E5E5A"/>`;
+    g += mosque(270, 800, .9, '#0A4D4A');
+    [0, 1, 2, 3].forEach(j => { g += kid(170 + j * 66, 852, 1.0, ['#0E9F8F', '#C9A227', '#3B5BA9', '#B5523B'][j], 0, false); });
+    $('#z_svg').innerHTML = g;
+    [['z_a', .1], ['z_u', .8], ['z_w', 1.3], ['z_v', 2.0], ['z_c', 2.6]].forEach(([id, st]) => { const e = $('#' + id), q = p(T, st, st + .55); e.style.opacity = q; e.style.transform = `translateY(${(1 - back(q)) * 26}px)`; });
+    root.style.opacity = 1; return;
+  }
+  // فصل
+  const kt = eo(p(T, .05, .6)), ttl = root.querySelector('.ttl');
+  ttl.style.opacity = kt * out; ttl.style.transform = `translateX(${-(1 - kt) * 40}px)`;
+  root.querySelector('.top').style.opacity = out;
+  const card = root.querySelector('.card'), kc = p(T, .15, .85);
+  card.style.opacity = Math.min(1, kc * 2) * out;
+  card.style.transform = `translateY(${(1 - back(kc)) * 120}px) rotate(${(1 - eo(kc)) * 4}deg)`;
+  // اللقطة الحالية والتحريك
+  let cur = 0; s.shots.forEach(([, st], j) => { if (T >= st) cur = j; });
+  const imgs = card.querySelectorAll('img');
+  imgs.forEach((im, j) => { im.style.opacity = j === cur ? (j === 0 ? 1 : p(T, s.shots[j][1], s.shots[j][1] + .3)) : (j === cur - 1 ? 1 : 0); im.style.zIndex = j === cur ? 2 : 1; });
+  const [, st, fy, z] = s.shots[cur], prev = s.shots[Math.max(0, cur - 1)];
+  const mv = eio(p(T, st, st + .9)), fyy = cur ? prev[2] + (fy - prev[2]) * mv : fy, zz = (cur ? prev[3] + (z - prev[3]) * mv : z) * (1 + .03 * p(T, 0, D));
+  const sc = 440 / 390 * zz, oy = Math.max(Math.min(250 - fyy * sc, 0), 500 - 844 * sc), ox = (440 - 390 * sc) / 2;
+  const lay = card.querySelector('.lay'); lay.style.transform = `translate(${ox}px, ${oy}px) scale(${sc})`;
+  card.querySelectorAll('.ring').forEach((r, j) => { const [[x, y], at] = s.taps[j], q = p(T, at - .2, at + .5);
+    r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.opacity = q > 0 && q < 1 ? Math.sin(q * Math.PI) : 0; r.style.transform = `scale(${(.5 + q) / sc * 1.1})`; });
+  const chip = root.querySelector('.chip'), kq = p(T, s.chip[1], s.chip[1] + .5);
+  chip.style.opacity = Math.min(1, kq * 2) * out; chip.style.transform = `scale(${.7 + .3 * back(kq)})`;
+  root.querySelector('.road').innerHTML = roadSVG(s.ch, p(T, .3, 1.5));
+  root.style.opacity = 1;
+}
+function mix(a, b, k){ const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A = h(a), B = h(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
+// مدد بديلة ?d=
+const qd = new URLSearchParams(location.search).get('d'); if (qd) qd.split(',').forEach((v, i) => { if (SC[i] && +v) SC[i].nd = +v; });
+window.SC = SC; window.frame = frame;
+</script></body></html>
