@@ -2955,17 +2955,16 @@ function drawBadge(x, X, Y, w, h, k){
   // شريط ذهبي سفلي
   x.fillStyle = '#C9A227'; x.fillRect(X, Y + h - h * .045, w, h * .045);
   x.restore();
-  // لوحة QR البيضاء (يسار)
-  const qpW = h - pad * 2, qpX = X + pad, qpY = Y + pad, qpH = h - pad * 2 - h * .03;
-  rrect(x, qpX, qpY, qpW * .92, qpH, R * .7); x.fillStyle = '#fff'; x.fill();
+  // لوحة QR البيضاء (يسار) — مربعة، والكود جواها بهامش أبيض ٤ وحدات (منطقة الهدوء) مشان ينقرا بسهولة
+  const S0 = h - pad * 2, qpX = X + pad, qpY = Y + pad;
+  rrect(x, qpX, qpY, S0, S0, R * .6); x.fillStyle = '#fff'; x.fill();
   const q = window.qrcode(0, 'M'); q.addData(qrPayload(k)); q.make();
-  const n = q.getModuleCount(), avail = qpW * .92 - pad * .6, cell = Math.floor(avail / (n + 2)), qw = cell * (n + 2);
-  const qx = Math.round(qpX + (qpW * .92 - qw) / 2), qy = Math.round(qpY + pad * .35);
-  x.fillStyle = '#0B1A33';
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(qx + (c + 1) * cell, qy + (r + 1) * cell, cell, cell);
-  x.direction = 'rtl'; x.textBaseline = 'middle'; x.textAlign = 'center';
-  x.fillStyle = '#0F6B63'; fitText(x, 'امسحني عند الحضور ✓', qpW * .84, h * .045, 800, 'Cairo, sans-serif');
-  x.fillText('امسحني عند الحضور ✓', qpX + qpW * .46, qy + qw + (qpY + qpH - qy - qw) / 2);
+  const n = q.getModuleCount(), cell = Math.floor(S0 / (n + 8)), qw = cell * n;
+  const qx = Math.round(qpX + (S0 - qw) / 2), qy = Math.round(qpY + (S0 - qw) / 2);
+  x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(qx + c * cell, qy + r * cell, cell, cell);
+  x.direction = 'rtl'; x.textBaseline = 'middle';
+  const qpW = S0 / .92;
   // النصوص (يمين)
   const tx = X + w - pad * 1.1, tw = w - (qpW * .92 + pad) - pad * 2.2;
   x.textAlign = 'right';
@@ -3137,6 +3136,7 @@ async function scanMode(){
     <div class="scan-cam"><video id="sc-v" playsinline muted autoplay></video><div class="scan-frame"></div><div class="scan-flash" id="sc-f"></div></div>
     <div class="scan-last" id="sc-l">وجّه الكاميرا نحو وسام الولد</div>
     <div class="scan-list" id="sc-list"></div>
+    <button class="btn-teal" id="sc-alt" hidden style="width:100%;margin-bottom:8px">✔️ اعتمد الوسامات المطبوعة من الجوال التاني</button>
     <button class="btn-gold" data-act="scan-end">إنهاء المسح</button>
     <p class="nt-note" style="text-align:center">الصور لا تُحفظ ولا تُرسل — القراءة تتم على جوالك فقط.</p></div>`);
   $('#modal-root').classList.add('scanning');
@@ -3155,8 +3155,14 @@ async function scanMode(){
       if (f.includes('qr_code')) SCAN.det = new window.BarcodeDetector({ formats: ['qr_code'] });
     }
   } catch(e){}
-  if (!SCAN.det){ try { await loadLib('jsqr.min.js', 'jsQR'); } catch(e){ stopScan(); closeModal(); return toast(e.message, 'err'); } }
+  try { await loadLib('jsqr.min.js', 'jsQR'); } catch(e){ if (!SCAN.det){ stopScan(); closeModal(); return toast(e.message, 'err'); } }
   track('event/scan-open', 'فتح وضع المسح');
+  const ab = $('#sc-alt'); if (ab) ab.addEventListener('click', () => {
+    if (!SCAN || !SCAN.altKey) return;
+    S.qrAlt = [...new Set([...(S.qrAlt || []), SCAN.altKey])]; save();
+    ab.hidden = true; toast('تم ✓ صارت وسامات الجوال التاني تنقرا هون (بنفس أرقام الأولاد)');
+    const t = SCAN.altTxt; SCAN.last = ''; onScan(t);
+  });
   SCAN.timer = setInterval(scanTick, 140);
 }
 async function scanTick(){
@@ -3165,14 +3171,22 @@ async function scanTick(){
   SCAN.busy = true;
   try {
     let txt = null;
-    if (SCAN.det){
+    SCAN.n = (SCAN.n || 0) + 1;
+    if (SCAN.det && (SCAN.n % 3 || !window.jsQR)){
       const r = await SCAN.det.detect(v); if (r && r[0]) txt = r[0].rawValue;
     } else {
-      const w = 480, h = Math.round(v.videoHeight / v.videoWidth * w) || 360, c = SCAN.canvas;
-      c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(v, 0, 0, w, h);
-      const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
-      if (r) txt = r.data;
+      const vw = v.videoWidth || 640, vh = v.videoHeight || 480, c = SCAN.canvas;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      const tryRect = (sx, sy, sw, sh, w) => {
+        const h = Math.round(sh / sw * w); c.width = w; c.height = h;
+        ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, h);
+        const r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
+        return r && r.data;
+      };
+      // ١) الصورة كاملة  ٢) الوسط مكبّر (للكود البعيد أو الصغير)
+      SCAN.alt = !SCAN.alt;
+      txt = SCAN.alt ? tryRect(0, 0, vw, vh, 640) : tryRect(vw * .2, vh * .15, vw * .6, vh * .7, 640);
+      if (!txt) txt = SCAN.alt ? tryRect(vw * .2, vh * .15, vw * .6, vh * .7, 640) : tryRect(0, 0, vw, vh, 640);
     }
     if (txt) onScan(txt);
   } catch(e){} finally { if (SCAN) SCAN.busy = false; }
@@ -3196,7 +3210,12 @@ function onScan(txt){
   SCAN.last = txt; SCAN.lastAt = now;
   const m = /^RF1:([a-z0-9]{6}):(\d{1,5})$/.exec(String(txt).trim());
   if (!m){ beep(false); return scanFlash('bad', 'هذا ليس وسام «رجال الفجر»'); }
-  if (m[1] !== S.qrKey){ beep(false); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); return scanFlash('bad', 'هذا الوسام لمسجد آخر'); }
+  if (m[1] !== S.qrKey && !(S.qrAlt || []).includes(m[1])){
+    beep(false); if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    SCAN.altKey = m[1]; SCAN.altTxt = txt;
+    const ab = $('#sc-alt'); if (ab) ab.hidden = false;
+    return scanFlash('bad', 'هالوسام مطبوع من جوال تاني — إذا هو من مسجدكم اضغط «اعتمد» تحت');
+  }
   const k = S.kids.find(x => x.no === +m[2]);
   if (!k){ beep(false); return scanFlash('bad', `الرقم ${ar(+m[2])} غير موجود في القائمة`); }
   if (UI.draft.has(k.id)){ beep(true); return scanFlash('dup', `${k.name} — مسجّل مسبقاً ✓`); }
@@ -3222,7 +3241,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v42';
+const APP_VER = 'rijal-alfajr-v43';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
