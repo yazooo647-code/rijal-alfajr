@@ -1299,6 +1299,10 @@ async function checkAnnounce(){
     if (S.registered && (a.bodyRegistered || a.titleRegistered)){
       a = Object.assign({}, a, { title: a.titleRegistered || a.title, body: a.bodyRegistered || a.body, cta: a.ctaRegistered || 'none' });
     }
+    if (a.linkTpl && /^https:\/\/wa\.me\//i.test(a.linkTpl)){
+      const mq = (S.registered && S.registered.mosque) || S.mosque || '', city = (S.registered && S.registered.city) || '';
+      a.link = a.linkTpl.replace(/\{mosque\}/g, encodeURIComponent(mq)).replace(/\{city\}/g, encodeURIComponent(city)).replace(/\{kids\}/g, encodeURIComponent(ar(S.kids.filter(k => !k.demo).length)));
+    }
     const regReq = !!a.required && a.cta === 'register' && !S.registered;   // إلزامية: ما بتسكّر لحتى يعرّف المسجد عن حاله
     const req = !regReq && !!a.required && a.link && /^https:\/\//i.test(a.link);
     if (!req && !regReq){ seen.push(seenId); lsSet('rijalAlFajr.ann', seen.slice(-80)); }
@@ -1695,6 +1699,9 @@ document.addEventListener('click', async e => {
       case 'bk-share': closeModal(); backupShare(); break;
       case 'merge-in': mergeForm(); break;
       case 'report': reportForm(); break;
+      case 'share-photos': { const mq = (S.registered && S.registered.mosque) || S.mosque || '', city = (S.registered && S.registered.city) || '';
+        track('event/share-photos', 'مشاركة صور النشاط');
+        window.open('https://wa.me/963933029074?text=' + encodeURIComponent(`السلام عليكم 🌷\nهي صور من نشاط «رجال الفجر» بمسجد: ${mq}${city ? ' — ' + city : ''}\n(الصور بموافقة الأهل ✅)`), '_blank', 'noopener'); break; }
       case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
@@ -1912,6 +1919,7 @@ function openSettings(){
       <button class="btn-gold" data-act="bk-share">📤 نسخة احتياطية على واتساب</button>
       <div class="nt-note" style="margin:-2px 0 8px;text-align:center">${bkAgo()} · بيذكّرك التطبيق كل يومين</div>
       <button class="btn-ghost" data-act="merge-in">🤝 دمج من مشرف تاني</button>
+      <button class="btn-ghost" data-act="share-photos">📸 شاركنا صور نشاط مسجدكم</button>
       <button class="btn-ghost" id="st-export">⬇️ تصدير نسخة احتياطية</button>
       <button class="btn-ghost" id="st-import">⬆️ استيراد نسخة احتياطية</button>
       ${S.demo ? '<button class="btn-ghost" data-act="clear-demo">🧹 مسح البيانات التجريبية</button>' : ''}
@@ -3241,7 +3249,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v43';
+const APP_VER = 'rijal-alfajr-v44';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
