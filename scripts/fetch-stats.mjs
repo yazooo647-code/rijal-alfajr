@@ -38,6 +38,22 @@ async function hitsFor(days) {
 
 const periods = {};
 for (const d of [7, 30, 90, 365]) { periods[d] = await hitsFor(d); await sleep(800); }
+
+// سجلّ تشخيصي بأعداد فقط (بدون أسماء): كم مسجد/جهاز بكل يوم
+{
+  const H = periods[365], named = new Set(), anon = new Set(), byDay = {};
+  const bump = (d, k, n) => { (byDay[d] ||= { snap: 0, msnap: 0, asnap: 0, mids: new Set(), names: new Set() })[k] += n; };
+  for (const h of H) {
+    let m;
+    if ((m = /^\/?mreg\/([a-z0-9]+)\//.exec(h.path))) named.add('mid:' + m[1]);
+    if ((m = /^\/?mosque\/(.+)$/.exec(h.path))) named.add('n:' + m[1]);
+    if ((m = /^\/?snap\/(\d{4}-\d\d-\d\d)\//.exec(h.path))) bump(m[1], 'snap', h.count);
+    if ((m = /^\/?msnap\/(.+)\/(\d{4}-\d\d-\d\d)\/\d+\/\d+\/\d+$/.exec(h.path))) { bump(m[2], 'msnap', h.count); byDay[m[2]].names.add(m[1]); }
+    if ((m = /^\/?asnap\/([a-z0-9]+)\/(\d{4}-\d\d-\d\d)\//.exec(h.path))) { bump(m[2], 'asnap', h.count); byDay[m[2]].mids.add(m[1]); anon.add(m[1]); }
+  }
+  console.log(`أسماء/رموز معرّفة: ${named.size} · رموز asnap: ${anon.size}`);
+  Object.keys(byDay).sort().slice(-14).forEach(d => { const v = byDay[d]; console.log(`${d}: snap=${v.snap} msnap=${v.msnap}(${v.names.size} مسجد) asnap=${v.asnap}(${v.mids.size} رمز)`); });
+}
 const plain = JSON.stringify({ periods });
 const hash = createHash('sha256').update(plain).digest('hex');
 
