@@ -31,6 +31,7 @@ async function hitsFor(days) {
     hits = hits.concat(res.hits || []); more = !!res.more;
     await sleep(400);
   }
+  console.log(`فترة ${days} يوم: ${hits.length} مسار، صفحات ${guard}، باقي: ${more}`);
   // نحتفظ فقط بما تحتاجه اللوحة
   return hits.map(h => ({ path: h.path, title: h.title, count: h.count, event: h.event, stats: (h.stats || []).map(s => ({ day: s.day, daily: s.daily })) }));
 }
