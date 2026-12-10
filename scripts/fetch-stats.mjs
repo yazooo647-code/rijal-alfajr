@@ -24,7 +24,7 @@ async function hitsFor(days) {
   const end = new Date(), start = new Date(Date.now() - (days - 1) * 864e5);
   const base = { start: iso(start) + 'T00:00:00Z', end: iso(end) + 'T23:59:59Z', limit: 100, group: 'day' };
   let hits = [], more = true, guard = 0;
-  while (more && guard++ < 20) {
+  while (more && guard++ < 50) {
     const q = { ...base };
     if (hits.length) q.exclude_paths = hits.map(h => h.path_id).join(',');
     const res = await api('/stats/hits', q);

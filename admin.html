@@ -337,14 +337,14 @@ function render(){
   const devices = sumPath('event/new-device');
   $('#title').textContent = `${ar(devices)} ${devices === 1 ? 'جهاز' : 'جهازاً'} استخدم التطبيق`;
   { const first = data.hits.reduce((m, h) => (h.stats || []).reduce((mm, x) => x.daily > 0 && x.day < mm ? x.day : mm, m), new Date().toISOString().slice(0, 10)); span = Math.min(365, Math.max(14, Math.round((Date.now() - new Date(first + 'T00:00:00Z')) / 864e5) + 1)); }
-  $('#subtitle').textContent = `${ar(ms.length)} مسجد (${ar(ms.filter(m => !m.anon).length)} معرّف) · آخر تحديث ${data.generatedAt ? ago(data.generatedAt) : '—'}`;
+  $('#subtitle').textContent = `${ar(ms.filter(m => !m.old).length)} مسجد (${ar(ms.filter(m => !m.anon).length)} معرّف) · آخر تحديث ${data.generatedAt ? ago(data.generatedAt) : '—'}`;
   const k = (path, extra) => { const [ic, lbl, hint, c] = EV[path]; return `<div class="kpi" style="--c:${c}"><div class="ic">${ic}</div><b>${ar(sumPath(path))}</b><span>${lbl}</span><small>${hint}</small></div>`; };
   const funnel = [['event/new-device', 'فتحوا التطبيق'], ['event/started-real', 'بدأوا فعلياً'], ['event/kid-added', 'أضافوا أولاداً'], ['event/attendance-saved', 'سجّلوا حضوراً'], ['event/notify-sent', 'أرسلوا بشارات']];
   const fmax = Math.max(1, ...funnel.map(f => sumPath(f[0])));
   const ks = kidsStats();
   $('#main').innerHTML = `
     <section class="kpis">
-      <div class="kpi" style="--c:#C9A227"><div class="ic">🕌</div><b>${ar(ms.length)}</b><span>مساجد تستخدم التطبيق</span><small>معرّفة + غير معرّفة</small></div>
+      <div class="kpi" style="--c:#C9A227"><div class="ic">🕌</div><b>${ar(ms.filter(m => !m.old).length)}</b><span>مساجد تستخدم التطبيق</span><small>معرّفة + غير معرّفة${ms.some(m => m.old) ? ` · و${ar(ms.filter(m => m.old).length)} جهاز بإصدار قديم (تقديري)` : ''}</small></div>
       ${k('event/new-device')}${k('event/attendance-saved')}${k('event/certificate')}
       ${k('event/started-real')}${k('event/kid-added')}${k('event/notify-sent')}${k('event/installed')}
     </section>
