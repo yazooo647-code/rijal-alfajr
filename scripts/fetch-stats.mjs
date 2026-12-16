@@ -36,8 +36,38 @@ async function hitsFor(days) {
   return hits.map(h => ({ path: h.path, title: h.title, count: h.count, event: h.event, stats: (h.stats || []).map(s => ({ day: s.day, daily: s.daily })) }));
 }
 
+// السحب يوماً بيوم: قائمة الاستثناء (exclude_paths) تبقى صغيرة، بدل آلاف المسارات بطلب واحد (كان يفشل)
+async function dayHits(day) {
+  const base = { start: day + 'T00:00:00Z', end: day + 'T23:59:59Z', limit: 100, group: 'day' };
+  let hits = [], more = true, guard = 0;
+  while (more && guard++ < 60) {
+    const q = { ...base };
+    if (hits.length) q.exclude_paths = hits.map(h => h.path_id).join(',');
+    const res = await api('/stats/hits', q);
+    hits = hits.concat(res.hits || []); more = !!res.more;
+    await sleep(300);
+  }
+  return hits;
+}
+const DAYS = 90, all = new Map();
+for (let i = DAYS - 1; i >= 0; i--) {
+  const day = iso(new Date(Date.now() - i * 864e5));
+  const hs = await dayHits(day);
+  for (const h of hs) {
+    const daily = (h.stats || []).filter(s => s.day === day).reduce((a, s) => a + s.daily, 0) || h.count;
+    const e = all.get(h.path) || { path: h.path, title: h.title, event: h.event, stats: [] };
+    if (h.title) e.title = h.title;
+    e.stats.push({ day, daily });
+    all.set(h.path, e);
+  }
+}
+console.log(`مسارات خلال ${DAYS} يوم: ${all.size}`);
 const periods = {};
-for (const d of [7, 30, 90, 365]) { periods[d] = await hitsFor(d); await sleep(800); }
+for (const d of [7, 30, 90, 365]) {
+  const from = iso(new Date(Date.now() - (d - 1) * 864e5));
+  periods[d] = [...all.values()].map(e => { const st = e.stats.filter(s => s.day >= from); return { path: e.path, title: e.title, event: e.event, count: st.reduce((a, s) => a + s.daily, 0), stats: st }; }).filter(e => e.count > 0).sort((a, b) => b.count - a.count);
+  console.log(`فترة ${d} يوم: ${periods[d].length} مسار`);
+}
 
 // سجلّ تشخيصي بأعداد فقط (بدون أسماء): كم مسجد/جهاز بكل يوم
 {
