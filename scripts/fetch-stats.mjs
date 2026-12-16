@@ -52,6 +52,17 @@ for (const d of [7, 30, 90, 365]) { periods[d] = await hitsFor(d); await sleep(8
     if ((m = /^\/?asnap\/([a-z0-9]+)\/(\d{4}-\d\d-\d\d)\//.exec(h.path))) { bump(m[2], 'asnap', h.count); byDay[m[2]].mids.add(m[1]); anon.add(m[1]); }
   }
   console.log(`أسماء/رموز معرّفة: ${named.size} · رموز asnap: ${anon.size}`);
+  // آخر عدد أولاد وحضور لكل مسجد (مجاميع فقط)
+  const lastK = new Map();
+  for (const h of H) { const m = /^\/?(?:msnap\/(.+)|asnap\/([a-z0-9]+))\/(\d{4}-\d\d-\d\d)\/(\d+)\/(\d+)\/\d+$/.exec(h.path); if (!m) continue; const key = m[1] || 'a:' + m[2]; const p = lastK.get(key); if (!p || m[3] > p.d) lastK.set(key, { d: m[3], k: +m[4], p: +m[5] }); }
+  const vals = [...lastK.values()];
+  console.log(`مساجد بلقطة: ${vals.length} · مجموع الأولاد (آخر عدد لكل مسجد): ${vals.reduce((a, v) => a + v.k, 0)} · أكبر مسجد: ${Math.max(0, ...vals.map(v => v.k))}`);
+  const act = d => vals.filter(v => v.d >= d).length, ago = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  console.log(`مساجد نشطة: آخر يوم ${act(ago(1))} · آخر ٣ أيام ${act(ago(3))} · آخر ٧ أيام ${act(ago(7))}`);
+  const ev = {}; for (const h of H) { const m = /^\/?event\/([a-z0-9-]+)$/.exec(h.path); if (m) ev[m[1]] = (ev[m[1]] || 0) + h.count; }
+  console.log('أحداث: ' + Object.entries(ev).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(' '));
+  const dev = {}; for (const h of H) { if (h.path.replace(/^\//, '') !== 'event/new-device' && h.path.replace(/^\//, '') !== 'event/attendance-saved') continue; for (const st of h.stats) if (st.daily) (dev[st.day] ||= {})[h.path.includes('new') ? 'n' : 'a'] = st.daily; }
+  Object.keys(dev).sort().slice(-10).forEach(d => console.log(`يوم ${d}: أجهزة جديدة ${dev[d].n || 0} · حفظ حضور ${dev[d].a || 0}`));
   Object.keys(byDay).sort().slice(-14).forEach(d => { const v = byDay[d]; console.log(`${d}: snap=${v.snap} msnap=${v.msnap}(${v.names.size} مسجد) asnap=${v.asnap}(${v.mids.size} رمز)`); });
 }
 const plain = JSON.stringify({ periods });
