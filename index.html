@@ -1120,6 +1120,8 @@ function vAttendance(){
   ${pushBanner()}
   ${backupBanner()}
   ${appBanner()}
+  ${nearBanner()}
+  ${multiBanner()}
   ${S.demo ? `<div class="demo-banner"><span>✨ تشاهد بيانات تجريبية للتعرّف على التطبيق</span><button data-act="clear-demo">مسح البيانات التجريبية</button></div>` : ''}
   <div class="sec-head"><h2>الأولاد</h2><div class="sec-actions">
     ${sk.length ? `<button class="chip-btn" data-act="scan">📷 مسح QR</button><button class="chip-btn" data-act="all">الكل حاضر</button>` : ''}
@@ -1544,14 +1546,15 @@ function vCerts(){
     UI.certKid = null;
   }
   const earned = S.kids.filter(k => S.certs[k.id]).sort((a, b) => S.certs[b.id].no - S.certs[a.id].no);
-  const near = S.kids.filter(k => !S.certs[k.id]).map(k => ({ k, p: progressOf(k) })).sort((a, b) => b.p.value - a.p.value).slice(0, 3);
+  const close = nearCert();
+  const near = close.length ? close : S.kids.filter(k => !S.certs[k.id]).map(k => ({ k, p: progressOf(k) })).filter(x => x.p.value > 0).sort((a, b) => b.p.value - a.p.value).slice(0, 3);
   const list = earned.map(k => `<div class="cert-card" data-act="open-cert" data-id="${k.id}">
       ${sealSVG('seal-sm', 'cs' + k.id)}
       <div><b>${esc(k.name)}</b><small>شهادة رقم <bdi>${ar(String(S.certs[k.id].no).padStart(3, '0'))}</bdi> — <bdi>${esc(hijri(S.certs[k.id].date) || greg(S.certs[k.id].date))}</bdi></small></div>
       <span class="go">${IC.chev}</span></div>`).join('');
   return header({ title: 'الشهادات', sub: earned.length ? `${ar(earned.length)} ${earned.length > 2 && earned.length < 11 ? 'شهادات' : 'شهادة'} تكريم صادرة` : 'تصدر الشهادة تلقائياً عند إتمام ٤٠ يوماً' }) + `
     <div class="kids" style="margin-top:-30px;position:relative;z-index:2">${earned.length > 1 ? `<button class="btn-navy" style="width:100%" data-act="print-all">${IC.print} طباعة كل الشهادات (${ar(earned.length)}) في ملف واحد</button>` : ''}${list || `<div class="empty" style="margin:0">${sealSVG('e-ico', 'ec')}<h3>لم تصدر شهادات بعد</h3><p>عندما يُتمّ أي ولد الأربعين يوماً تُفتح شهادته تلقائياً، وتجدها محفوظة هنا دائماً.</p></div>`}</div>
-    ${near.length ? `<div class="sec-head"><h2>الأقرب للشهادة</h2></div><div class="kids">${near.map(({ k, p }) => `
+    ${near.length ? `<div class="sec-head"><h2>${close.length ? 'قرّبوا يكمّلوا الأربعين (' + ar(close.length) + ')' : 'الأقرب للشهادة'}</h2>${close.length ? '<div class="sec-actions"><button class="chip-btn" data-act="near-wa">📋 أرسل القائمة</button></div>' : ''}</div>${close.length ? '<p class="nt-note" style="margin:-4px 16px 10px">كل ولد باقيله ٥ أيام أو أقل — جهّز شهاداتهم وهداياهم من هلأ 🎁</p>' : ''}<div class="kids">${near.map(({ k, p }) => `
       <div class="kcard" data-act="open-kid" data-id="${k.id}"><div class="avatar">${initial(k.name)}</div>
       <div class="kid-info"><div class="nm">${esc(k.name)}</div><div class="mt"><span class="tag gold">باقي ${nDays(p.remaining)}</span></div></div>
       <div class="ring">${ring(p.pct, false)}<b>${ar(p.value)}</b></div></div>`).join('')}</div>` : ''}`;
@@ -1703,6 +1706,11 @@ document.addEventListener('click', async e => {
         track('event/share-photos', 'مشاركة صور النشاط');
         window.open('https://wa.me/963933029074?text=' + encodeURIComponent(`السلام عليكم 🌷\nهي صور من نشاط «رجال الفجر» بمسجد: ${mq}${city ? ' — ' + city : ''}\n(الصور بموافقة الأهل ✅)`), '_blank', 'noopener'); break; }
       case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
+      case 'near-wa': nearWA(); break;
+      case 'near-open': go({ tab: 'certs', certKid: null }); break;
+      case 'near-later': lsSet('rijalAlFajr.nearLater', todayKey()); render(); break;
+      case 'multi-how': multiHow(); break;
+      case 'multi-later': lsSet('rijalAlFajr.multiTip', '1'); track('event/multi-tip-hide'); render(); break;
       case 'push-on': enablePush(); break;
       case 'bc-help': broadcastHelp(); break;
       case 'export-vcf': exportContacts(); break;
@@ -2198,6 +2206,40 @@ function bkAgo(){
   const t = bkLast(); if (!t) return 'ما في نسخة لسا';
   const d = Math.floor((Date.now() - t) / 864e5);
   return d <= 0 ? 'آخر نسخة: اليوم' : d === 1 ? 'آخر نسخة: مبارح' : `آخر نسخة: قبل ${ar(d)} أيام`;
+}
+/** الأولاد اللي باقيلهم ٥ أيام أو أقل للأربعين (بدون شهادة بعد) */
+function nearCert(){
+  return S.kids.filter(k => !k.demo && !S.certs[k.id]).map(k => ({ k, p: progressOf(k) }))
+    .filter(x => x.p.value >= GOAL - 5).sort((a, b) => b.p.value - a.p.value);
+}
+function nearWA(){
+  const l = nearCert(); if (!l.length) return;
+  track('event/near-wa', 'إرسال قائمة القريبين من الأربعين');
+  const txt = `🎓 أولاد قرّبوا يكمّلوا الأربعين — ${MQ()}\n\n` + l.map((x, i) => `${ar(i + 1)}. ${x.k.name} — ${ar(x.p.value)}/${ar(GOAL)} (باقي ${nDays(x.p.remaining)})`).join('\n') + '\n\nرجال الفجر 🌅';
+  const enc = encodeURIComponent(txt);
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent || '')) location.href = 'whatsapp://send?text=' + enc; else window.open('https://wa.me/?text=' + enc, '_blank', 'noopener');
+}
+function nearBanner(){
+  if (S.demo || lsGet('rijalAlFajr.nearLater', '') === todayKey()) return '';
+  const n = nearCert().length; if (!n) return '';
+  return `<div class="alert-banner" style="background:#FFF8E6;border-color:rgba(201,162,39,.55);color:#6B5A1E"><span>🎓 <b>${ar(n)} ${n > 2 && n < 11 ? 'أولاد' : 'ولد'}</b> قرّبوا يكمّلوا الأربعين — جهّز شهاداتهم وهداياهم.</span><button data-act="near-open">شوف</button><button data-act="near-later" aria-label="لاحقاً" style="background:none;color:inherit;padding:0 4px">✕</button></div>`;
+}
+/** تنبيه: لا تسجّلوا على جوالين منفصلين لنفس المسجد */
+function multiBanner(){
+  if (S.demo || !hasReal() || lsGet('rijalAlFajr.multiTip', '')) return '';
+  return `<div class="alert-banner" style="background:#EEF3FB;border-color:rgba(19,49,92,.35);color:#13315C"><span>👥 في <b>أكتر من مشرف</b> بالمسجد؟ لا تسجّلوا الحضور على جوالين منفصلين.</span><button data-act="multi-how">كيف؟</button><button data-act="multi-later" aria-label="إخفاء" style="background:none;color:inherit;padding:0 4px">✕</button></div>`;
+}
+function multiHow(){
+  track('event/multi-tip', 'شرح المشرف المساعد');
+  openModal(`<h3>👥 أكتر من مشرف بالمسجد</h3>
+    <p class="msg" style="white-space:pre-line">لما كل مشرف يسجّل على جواله لحال، بيصير عندكم حضورين مختلفين، وبتضيع أيام على الأولاد، والشهادة بتتأخر.
+
+✅ الحل:
+١. خلّوا جوال واحد هو <b>الأساسي</b>.
+٢. المشرف التاني يبعت «نسخة احتياطية» من جواله على الواتساب للأساسي.
+٣. الأساسي يضغط «دمج من مشرف تاني» ويختار الملف، فبتنضاف كل الأيام والأولاد بدون تكرار.
+٤. بعدها الأساسي يبعت نسخته للتاني، والتاني يعمل «استيراد نسخة احتياطية»، فبيصير الجوالين متطابقين.</p>
+    <div class="row"><button class="btn-ghost" data-act="bk-share">📤 ابعت نسختي</button><button class="btn-gold" data-act="merge-in">🤝 دمج من مشرف تاني</button></div>`);
 }
 function backupBanner(){
   if (!bkDue()) return '';
@@ -3249,7 +3291,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v44';
+const APP_VER = 'rijal-alfajr-v45';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();

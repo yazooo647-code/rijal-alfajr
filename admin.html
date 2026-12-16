@@ -226,6 +226,11 @@ function mosques(){
     if (!prev || d >= prev.snap.date) old.set(key, { key, name: 'مسجد بإصدار قديم', city: `فيه ${ar(k)} ولد`, kids: '—', anon: true, old: true, last: d, first: d, snap: { date: d, k, p, c: 0 } });
   }));
   old.forEach((v, k) => map.set(k, v));
+  // مكرر محتمل: نفس المسجد بكتابة مختلفة (مسجد/جامع، أل، همزات، ة/ه، ى/ي، مسافات) بنفس المدينة
+  const norm = t => String(t || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/^\s*(مسجد|جامع)\s+/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\bال/g, '').replace(/[^\u0621-\u064Aa-z0-9]/gi, '');
+  const groups = new Map();
+  map.forEach(m => { if (m.anon) return; const g = norm(m.name) + '|' + norm(m.city); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); });
+  groups.forEach(arr => { if (arr.length > 1) arr.forEach(m => { m.dup = arr.length; }); });
   return [...map.values()].filter(m => !hidden.includes(m.key)).sort((a, b) => (b.last || '').localeCompare(a.last || ''));
 }
 /* كم جهاز سجّل حضور بآخر يوم، وكم منهم مسجد معرّف — الفرق = مساجد شغّالة بس ما عرّفت عن حالها */
@@ -368,11 +373,11 @@ function render(){
     </div>
 
     <div class="card"><h2>🕌 كل المساجد يلي عم تستخدم التطبيق</h2>
-      ${(() => { const named = ms.filter(m => !m.anon).length, oldN = ms.filter(m => m.old).length, anon = ms.length - named - oldN; return `<div class="mchips"><span>المجموع <b>${ar(ms.length)}</b></span><span class="ok">✅ معرّفة <b>${ar(named)}</b></span><span class="no">⚠️ ما عرّفت عن حالها <b>${ar(anon)}</b></span>${oldN ? `<span class="old">📵 بإصدار قديم <b>${ar(oldN)}</b></span>` : ''}</div>`; })()}
+      ${(() => { const named = ms.filter(m => !m.anon).length, oldN = ms.filter(m => m.old).length, anon = ms.length - named - oldN; return `<div class="mchips"><span>المجموع <b>${ar(ms.length)}</b></span><span class="ok">✅ معرّفة <b>${ar(named)}</b></span><span class="no">⚠️ ما عرّفت عن حالها <b>${ar(anon)}</b></span>${oldN ? `<span class="old">📵 بإصدار قديم <b>${ar(oldN)}</b></span>` : ''}${ms.some(m => m.dup) ? `<span class="no">👥 مكرر محتمل <b>${ar(ms.filter(m => m.dup).length)}</b></span>` : ''}</div>`; })()}
       <p class="lead">من كل الروابط والتطبيق، من أول ما بلّشنا، الأحدث نشاطاً أولاً. المسجد يلي ما عرّف عن حاله بيبين برمز عشوائي لحتى يعرّف. «إخفاء» يزيل التجارب من القائمة على هذا الجهاز فقط.</p>
       ${ms.some(m => m.old) ? `<div class="unreg">📵 «مسجد بإصدار قديم»: مسجد سجّل حضور بآخر أسبوع بنسخة قديمة من التطبيق (غالباً التطبيق ضل مفتوح بالخلفية على الجوال)، فما بنعرف اسمه ولا رمزه لسا — بنعرف بس عدد أولاده وحضوره. أول ما يتحدّث التطبيق عنده بيتحوّل لحاله لاسم المسجد أو لرمز.</div>` : ''}
       ${ms.length ? `<table><thead><tr><th>المسجد</th><th>الحالة</th><th>الأولاد</th><th>آخر فجر</th><th>شهادات</th><th>آخر نشاط</th><th></th></tr></thead><tbody>
-        ${ms.map(m => `<tr class="${m.anon ? 'anon' : ''}"><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td>${m.old ? '<span class="st old">📵 إصدار قديم</span>' : m.anon ? '<span class="st no">⚠️ غير معرّف</span>' : '<span class="st ok">✅ معرّف</span>'}</td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
+        ${ms.map(m => `<tr class="${m.anon ? 'anon' : ''}"><td>${esc(m.name)}<span class="city">${esc(m.city)}</span></td><td>${m.old ? '<span class="st old">📵 إصدار قديم</span>' : m.anon ? '<span class="st no">⚠️ غير معرّف</span>' : '<span class="st ok">✅ معرّف</span>'}${m.dup ? '<span class="st no" style="margin-top:4px;display:inline-block">👥 مكرر محتمل</span>' : ''}</td><td><span class="pill">${m.snap ? ar(m.snap.k) : esc(m.kids)}</span></td><td>${m.snap ? ar(m.snap.p) + ' حاضر' : '—'}</td><td>${m.snap ? ar(m.snap.c) : '—'}</td><td>${m.last ? fmtDay(m.last) : '—'}</td><td><button class="hide-btn" data-hide="${esc(m.key)}">إخفاء</button></td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">ما في مساجد لسا.</div>`}
     </div>
 
