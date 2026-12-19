@@ -194,6 +194,8 @@ input{font-family:inherit}
 .cell{aspect-ratio:1;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;position:relative}
 .cell small{font-size:9.5px;opacity:.85;line-height:1}
 .cell svg{width:15px;height:15px}
+button.cell{border:0;font:inherit;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}button.cell:active{transform:scale(.92)}button.cell.n{border:1.5px dashed #D5DDE7}
+.grid-hint{font-size:12px;font-weight:700;color:var(--muted);text-align:center;margin:10px 16px 0}
 .cell.p{background:linear-gradient(145deg,#2DD4BF,#0F9F8F);color:#fff;box-shadow:0 4px 10px -5px rgba(20,184,166,.8)}
 .cell.a{background:#E2E8F0;color:#94A3B8}
 .cell.n{background:transparent;border:1.5px dashed #D5DDE7;color:#B6C2D1}
@@ -1497,14 +1499,16 @@ function vKid(id){
   if (!k){ UI.kidId = null; return render(); }
   const p = progressOf(k), b = S.badges[k.id] || {};
   const t = todayKey();
-  // شبكة آخر ٢١ يوماً (الأقدم أولاً)
+  // شبكة آخر ٢١ يوماً (أو ٤٢) — الأقدم أولاً، والضغط على أي يوم سابق بيسجّل/بيلغي حضوره
+  const span = UI.kidSpan === 42 ? 42 : 21;
   let cells = '';
-  for (let i = 20; i >= 0; i--){
+  for (let i = span - 1; i >= 0; i--){
     const d = addDays(t, -i), rec = S.att[d], pres = rec && rec.includes(k.id);
     let cls = 'n';
     if (d === t) cls = 't'; else if (pres) cls = 'p'; else if (rec && d >= k.joined) cls = 'a';
     const inner = d === t ? (pres ? IC.check : '') + '<small>اليوم</small>' : (pres ? IC.check : '') + `<small>${dayNum(d)}</small>`;
-    cells += `<div class="cell ${cls}" title="${esc(greg(d))}">${inner}</div>`;
+    cells += d === t ? `<div class="cell ${cls}" title="${esc(greg(d))}">${inner}</div>`
+      : `<button type="button" class="cell ${cls}" title="${esc(greg(d))}" aria-label="${esc(greg(d))}: ${pres ? 'حاضر' : 'غير حاضر'}" data-act="kid-day" data-id="${k.id}" data-d="${d}">${inner}</button>`;
   }
   const big = S.mode === 'streak' ? p.streak : p.total;
   const remainTxt = p.earned ? `🏆 أتمّ الأربعينية بتاريخ ${esc(hijri(S.certs[k.id].date) || greg(S.certs[k.id].date))}`
@@ -1529,8 +1533,9 @@ function vKid(id){
       ? `<div class="phone-card"><div class="ico">${IC.wa}</div><div><b>ولي الأمر</b><span>${fmtPhone(n)}</span></div><a href="https://wa.me/${n}" target="_blank" rel="noopener">مراسلة</a></div>`
       : `<div class="phone-card"><div class="ico">${IC.wa}</div><div><b>ولي الأمر</b><span style="direction:rtl;color:var(--muted);font-size:13px">لا يوجد رقم</span></div><button class="lnk" data-act="rename-kid" data-id="${k.id}">+ إضافة رقم</button></div>`; })()}
   ${p.earned ? `<div class="cert-cta"><button class="btn-gold" data-act="open-cert" data-id="${k.id}">${IC.trophy} عرض شهادة التكريم</button></div>` : ''}
-  <div class="sec-head"><h2>آخر ٢١ يوم</h2></div>
+  <div class="sec-head"><h2>آخر ${ar(span)} يوم</h2><div class="sec-actions"><button class="chip-btn" data-act="kid-span">${span === 42 ? 'عرض ٢١ يوم' : 'عرض ٤٢ يوم'}</button></div></div>
   <div class="grid21">${cells}</div>
+  <div class="grid-hint">👆 اضغط على أي يوم سابق لتسجّل حضوره أو تلغيه</div>
   <div class="legend"><span><i style="background:#14B8A6"></i>حاضر</span><span><i style="background:#E2E8F0"></i>غائب</span><span><i style="background:#C9A227"></i>اليوم</span><span><i style="border:1.5px dashed #CBD5E1"></i>لم يُسجَّل</span></div>
   <div class="sec-head"><h2>الأوسمة</h2></div>
   <div class="badges">${BADGES.map(x => `<div class="badge ${b[x.k] ? '' : 'locked'}" title="${b[x.k] ? esc(greg(b[x.k])) : 'لم يُفتح بعد'}">
@@ -1707,6 +1712,8 @@ document.addEventListener('click', async e => {
         window.open('https://wa.me/963933029074?text=' + encodeURIComponent(`السلام عليكم 🌷\nهي صور من نشاط «رجال الفجر» بمسجد: ${mq}${city ? ' — ' + city : ''}\n(الصور بموافقة الأهل ✅)`), '_blank', 'noopener'); break; }
       case 'app-later': lsSet('rijalAlFajr.appLater', todayKey()); render(); break;
       case 'near-wa': nearWA(); break;
+      case 'kid-day': e.stopPropagation(); toggleKidDay(id, el.dataset.d); break;
+      case 'kid-span': { const y = window.scrollY; UI.kidSpan = UI.kidSpan === 42 ? 21 : 42; render(); window.scrollTo(0, y); break; }
       case 'near-open': go({ tab: 'certs', certKid: null }); break;
       case 'near-later': lsSet('rijalAlFajr.nearLater', todayKey()); render(); break;
       case 'multi-how': multiHow(); break;
@@ -1762,6 +1769,25 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- العمليات ---------- */
+/** تسجيل/إلغاء حضور ولد بيوم سابق مباشرة من مربعات صفحة الولد */
+async function toggleKidDay(id, d){
+  const k = getKid(id); if (!k || !d || d >= todayKey()) return;
+  const rec = S.att[d], has = !!(rec && rec.includes(id));
+  if (!rec){
+    const ok = await confirmBox(`يوم <b>${esc(hijri(d) || greg(d))}</b> ما انسجّل فيه حضور لحدا.<br>إذا سجّلت <b>${esc(k.name)}</b> حاضر، باقي الأولاد رح يبينوا <b>غايبين</b> بهاليوم.<br><br>إذا كانوا حاضرين، سجّل هاليوم من شاشة الحضور (بتغيير التاريخ).`, 'سجّله هو بس');
+    if (!ok) return;
+  }
+  const backup = JSON.stringify(S);
+  if (has) S.att[d] = rec.filter(x => x !== id);
+  else { S.att[d] = [...(rec || []), id]; if (d < k.joined) k.joined = d; }
+  const newCerts = syncAchievements();
+  if (!save()){ S = JSON.parse(backup); return; }
+  if (UI.draftDate === d){ UI.draft = null; UI.draftDate = null; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  toast(has ? `انشال حضور ${greg(d)}` : `✓ انسجّل حاضر ${greg(d)}`);
+  if (!S.demo){ track('event/kid-day-toggle', 'تسجيل يوم سابق من صفحة الولد'); newCerts.forEach(() => track('event/certificate', 'شهادة أربعينية صدرت')); }
+  if (newCerts.length) setTimeout(() => celebrate(newCerts), 450);
+}
 function saveAttendance(){
   const date = UI.viewDate;
   const arr = S.kids.filter(k => UI.draft.has(k.id)).map(k => k.id);
@@ -3291,7 +3317,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v45';
+const APP_VER = 'rijal-alfajr-v46';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
