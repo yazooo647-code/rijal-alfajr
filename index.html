@@ -3211,14 +3211,24 @@ async function scanMode(){
     <div class="scan-head"><b>📷 التفقّد بالمسح</b><span id="sc-cnt">حضر ${ar(UI.draft.size)}</span></div>
     <div class="scan-cam"><video id="sc-v" playsinline muted autoplay></video><div class="scan-frame"></div><div class="scan-flash" id="sc-f"></div></div>
     <div class="scan-last" id="sc-l">وجّه الكاميرا نحو وسام الولد</div>
+    <button class="btn-ghost" id="sc-torch" hidden style="width:100%;margin-bottom:8px">🔦 شغّل ضو الجوال (للإضاءة الضعيفة)</button>
     <div class="scan-list" id="sc-list"></div>
     <button class="btn-teal" id="sc-alt" hidden style="width:100%;margin-bottom:8px">✔️ اعتمد الوسامات المطبوعة من الجوال التاني</button>
     <button class="btn-gold" data-act="scan-end">إنهاء المسح</button>
     <p class="nt-note" style="text-align:center">الصور لا تُحفظ ولا تُرسل — القراءة تتم على جوالك فقط.</p></div>`);
   $('#modal-root').classList.add('scanning');
-  SCAN = { stream: null, timer: 0, last: '', lastAt: 0, recent: [], det: null, busy: false, canvas: document.createElement('canvas') };
+  SCAN = { stream: null, timer: 0, last: '', lastAt: 0, recent: [], det: null, detErr: 0, torch: false, busy: false, canvas: document.createElement('canvas') };
   try {
     SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    // تركيز تلقائي مستمر + زر الضو إذا الجوال بيدعمه (الفجر غالباً إضاءته ضعيفة)
+    try {
+      const tr = SCAN.stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+      if (cap.focusMode && cap.focusMode.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+      if (cap.torch){
+        setTimeout(() => { const tb = $('#sc-torch'); if (!tb) return; tb.hidden = false;
+          tb.addEventListener('click', () => { SCAN.torch = !SCAN.torch; tr.applyConstraints({ advanced: [{ torch: SCAN.torch }] }).catch(() => {}); tb.textContent = SCAN.torch ? '🔦 طفّي الضو' : '🔦 شغّل ضو الجوال (للإضاءة الضعيفة)'; }); }, 0);
+      }
+    } catch(e){}
   } catch(e){
     stopScan(); closeModal();
     return toast(e && e.name === 'NotAllowedError' ? 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجوال' : 'تعذّر تشغيل الكاميرا', 'err');
@@ -3248,8 +3258,10 @@ async function scanTick(){
   try {
     let txt = null;
     SCAN.n = (SCAN.n || 0) + 1;
-    if (SCAN.det && (SCAN.n % 3 || !window.jsQR)){
-      const r = await SCAN.det.detect(v); if (r && r[0]) txt = r[0].rawValue;
+    if (SCAN.det && (SCAN.n % 2 || !window.jsQR)){
+      // بعض الجوالات فيها BarcodeDetector بس ما بيشتغل — إذا فشل كذا مرة منكمّل بأداة QR الداخلية بس
+      try { const r = await SCAN.det.detect(v); if (r && r[0]) txt = r[0].rawValue; SCAN.detErr = 0; }
+      catch(e){ if (++SCAN.detErr > 4 && window.jsQR) SCAN.det = null; }
     } else {
       const vw = v.videoWidth || 640, vh = v.videoHeight || 480, c = SCAN.canvas;
       const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -3317,7 +3329,7 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v46';
+const APP_VER = 'rijal-alfajr-v47';
 let verAt = 0;
 async function checkVersion(){
   if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
@@ -3370,6 +3382,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-trust]')) 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
     navigator.serviceWorker.register('sw.js').catch(err => console.warn('تعذّر تفعيل العمل بدون إنترنت:', err));
   }
+  // تحميل أدوات QR مسبقاً (مع الإنترنت) لحتى يشتغل المسح والطباعة بالمسجد بلا إنترنت
+  setTimeout(() => { if (navigator.onLine){ loadLib('jsqr.min.js', 'jsQR').catch(() => {}); loadLib('qrcode.min.js', 'qrcode').catch(() => {}); } }, 4000);
   const restored = restoreDraft();
   render();
   if (restored) setTimeout(() => openModal(`<h3>📝 عندك تفقّد ما انحفظ</h3>
