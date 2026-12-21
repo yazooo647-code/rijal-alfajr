@@ -1289,7 +1289,9 @@ async function checkAnnounce(){
     // وقت البدء بتوقيت جوال الشيخ، مثل "2026-12-01T05:00"
     if (a.from){ const f = new Date(a.from); if (!isNaN(f) && new Date() < f){ setTimeout(checkAnnounce, Math.min(f - new Date() + 2000, 6 * 3600e3)); return; } }
     // شروط الاستخدام الفعلي: عدد أولاد أدنى، وحفظ حضور يوم واحد على الأقل
-    if (a.minKids && S.kids.length < a.minKids) return;
+    // cta:update رسالة تحديث إلزامية — الإصدارات القديمة ما بتعرفها فبتوقف عند minKids الكبير وبتتحدّث لحالها أول (checkVersion)، وبعدها بتطلع
+    const upd = a.cta === 'update';
+    if (a.minKids && S.kids.length < a.minKids && !upd) return;
     if (a.requireAttendance && !Object.keys(S.att).length) return;
     // رسالة لمستخدمي الرابط على أندرويد فقط (ليست داخل التطبيق ولا على الآيفون)
     if (a.androidWeb && (!IS_ANDROID || IS_TWA || !hasReal())) return;
@@ -1297,6 +1299,7 @@ async function checkAnnounce(){
     const seenId = a.repeatDaily ? a.id + '@' + todayKey() : a.id;   // repeatDaily: يرجع يطلع كل يوم لحد ما ينفّذ (مثلاً: عرّفنا بمسجدك)
     if (seen.includes(seenId)) return;
     if (a.cta === 'register' && S.registered && !a.includeRegistered) return;
+    if (upd && a.ver && APP_VER !== a.ver){ checkVersion(true); return; }   // نسخة أقدم من المطلوب: حدّث أول
     if (S.demo && a.skipDemo !== false) return;           // لا نزعج من يجرّب التطبيق لأول مرة
     if ($('#modal-root').classList.contains('open')) { setTimeout(checkAnnounce, 20000); return; }
     // نسخة خاصة لمن عرّفنا بمسجده (شكر بدل طلب التسجيل)
@@ -1309,12 +1312,13 @@ async function checkAnnounce(){
     }
     const regReq = !!a.required && a.cta === 'register' && !S.registered;   // إلزامية: ما بتسكّر لحتى يعرّف المسجد عن حاله
     const req = !regReq && !!a.required && a.link && /^https:\/\//i.test(a.link);
-    if (!req && !regReq){ seen.push(seenId); lsSet('rijalAlFajr.ann', seen.slice(-80)); }
+    if (!req && !regReq && !upd){ seen.push(seenId); lsSet('rijalAlFajr.ann', seen.slice(-80)); }
     track('event/announce-shown', 'عرض رسالة: ' + a.id);
     annTrack(a.id, 'shown');
     openModal(`<h3>${esc(a.title || 'رسالة من فريق رجال الفجر')}</h3>
       <p class="msg" style="white-space:pre-line">${esc(a.body || '')}</p>
-      <div class="row">${a.cta === 'to-app'
+      ${upd ? `<div style="text-align:center;font-weight:800;color:var(--teal);margin:-2px 0 10px">✅ الإصدار الحالي عندك: ${esc(APP_VER.replace('rijal-alfajr-', ''))}</div>` : ''}
+      <div class="row">${upd ? `<button class="btn-gold" id="ann-upd" style="width:100%">${esc(a.linkText || '✅ تمام، فهمت')}</button>` : a.cta === 'to-app'
         ? `<button class="btn-ghost" data-act="modal-close">لاحقاً</button><button class="btn-gold" id="ann-toapp">📲 انقل بياناتي للتطبيق</button>`
         : regReq
         ? `<button class="btn-gold" id="ann-reg" style="width:100%">🤍 عرّفنا بمسجدك</button>`
@@ -1323,7 +1327,15 @@ async function checkAnnounce(){
         : req ? `<a class="btn-gold" id="ann-req" style="text-decoration:none;width:100%" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : (a.link && /^https:\/\//i.test(a.link)) ? `<button class="btn-ghost" data-act="modal-close">إغلاق</button><a class="btn-gold" style="text-decoration:none" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkText || 'فتح')}</a>`
         : `<button class="btn-gold" data-act="modal-close">حسناً</button>`}</div>`);
-    if (regReq){
+    if (upd){
+      UI.locked = true;
+      const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
+      $('#ann-upd').addEventListener('click', () => {
+        const sn = lsGet('rijalAlFajr.ann', []); if (!sn.includes(a.id)){ sn.push(a.id); lsSet('rijalAlFajr.ann', sn); }
+        track('event/announce-click', 'ضغط زر رسالة: ' + a.id); annTrack(a.id, 'click');
+        UI.locked = false; closeModal();
+      });
+    } else if (regReq){
       UI.locked = true;
       const top = document.querySelector('#modal-root .m-top'); if (top) top.remove();
       $('#ann-reg').addEventListener('click', () => { annTrack(a.id, 'click'); annTrack(a.id, 'register'); UI.locked = false; registerForm(true); });
@@ -3329,10 +3341,10 @@ function endScan(){
 document.addEventListener('visibilitychange', () => { if (document.hidden){ persistDraft(); if (SCAN) endScan(); } });
 window.addEventListener('pagehide', persistDraft);
 /* التطبيق المفتوح بالخلفية لأيام ما بيتحدّث لحاله — لما يرجع الشيخ عليه، منتأكد من الإصدار ومنحدّث إذا ما في شي مفتوح */
-const APP_VER = 'rijal-alfajr-v47';
+const APP_VER = 'rijal-alfajr-v48';
 let verAt = 0;
-async function checkVersion(){
-  if (PREVIEW || !navigator.onLine || Date.now() - verAt < 10 * 60e3) return; verAt = Date.now();
+async function checkVersion(force){
+  if (PREVIEW || !navigator.onLine || (!force && Date.now() - verAt < 10 * 60e3)) return; verAt = Date.now();
   try {
     const t = await (await fetch('sw.js?v=' + Date.now(), { cache: 'no-store' })).text();
     const m = /const CACHE = '([^']+)'/.exec(t);
